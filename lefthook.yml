@@ -1,0 +1,14 @@
+pre-commit:
+  parallel: true
+  commands:
+    oxfmt:
+      run: pnpm exec oxfmt --check --no-error-on-unmatched-pattern {staged_files}
+      fail_text: "Formatting differs in staged files. Fix with `pnpm exec oxfmt <file>`, then re-stage."
+    oxlint:
+      glob: "**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}"
+      run: pnpm exec oxlint --type-aware --no-error-on-unmatched-pattern {staged_files}
+
+pre-push:
+  commands:
+    typecheck:
+      run: pnpm typecheck
