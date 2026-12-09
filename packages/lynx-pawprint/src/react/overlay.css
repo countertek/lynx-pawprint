@@ -1,0 +1,199 @@
+/*
+ * Full-size boxes use width and height, not right and bottom: an app's CSS minifier folds all
+ * four offsets into `inset`, which native Lynx drops.
+ *
+ * Theme the overlay by setting these on .pawprint-root or an ancestor:
+ * --pawprint-dim, --pawprint-ring, --pawprint-spot-padding, --pawprint-spot-radius,
+ * --pawprint-tooltip-bg, --pawprint-tooltip-fg, --pawprint-accent.
+ * Every use carries its default, so none has to be set.
+ */
+
+.pawprint-root {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.pawprint-backdrop {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: auto;
+  background-color: var(--pawprint-dim, rgba(15, 18, 25, 0.62));
+}
+
+.pawprint-backdrop-clear {
+  background-color: transparent;
+}
+
+/*
+ * The spotlight and the hole cover sit on the target's rect, grown by the spot padding on
+ * every side: content-box sizing adds the padding, the negative margins move it back.
+ */
+.pawprint-spotlight,
+.pawprint-hole-cover {
+  position: absolute;
+  box-sizing: content-box;
+  padding: var(--pawprint-spot-padding, 6px);
+  margin-left: calc(var(--pawprint-spot-padding, 6px) * -1);
+  margin-top: calc(var(--pawprint-spot-padding, 6px) * -1);
+  border-radius: var(--pawprint-spot-radius, 10px);
+}
+
+.pawprint-spotlight {
+  pointer-events: none;
+}
+
+/* Blockers are clear; the spotlight's shadow draws the dim. They stop at the grown hole. */
+.pawprint-blocker {
+  position: absolute;
+  pointer-events: auto;
+  background-color: transparent;
+}
+
+.pawprint-blocker-top {
+  margin-top: calc(var(--pawprint-spot-padding, 6px) * -1);
+}
+
+.pawprint-blocker-bottom {
+  margin-top: var(--pawprint-spot-padding, 6px);
+}
+
+.pawprint-blocker-left,
+.pawprint-blocker-right {
+  box-sizing: content-box;
+  padding-top: var(--pawprint-spot-padding, 6px);
+  padding-bottom: var(--pawprint-spot-padding, 6px);
+  margin-top: calc(var(--pawprint-spot-padding, 6px) * -1);
+}
+
+.pawprint-blocker-left {
+  margin-left: calc(var(--pawprint-spot-padding, 6px) * -1);
+}
+
+.pawprint-blocker-right {
+  margin-left: var(--pawprint-spot-padding, 6px);
+}
+
+.pawprint-tooltip {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  overflow: visible;
+  padding: 16px;
+  border-radius: 12px;
+  pointer-events: auto;
+  background-color: var(--pawprint-tooltip-bg, #ffffff);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.24);
+}
+
+.pawprint-arrow {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  transform: rotate(45deg);
+  background-color: var(--pawprint-tooltip-bg, #ffffff);
+}
+
+.pawprint-content {
+  display: flex;
+  flex-direction: column;
+}
+
+.pawprint-header {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+}
+
+.pawprint-title {
+  flex: 1;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--pawprint-tooltip-fg, #1d2330);
+}
+
+.pawprint-close {
+  margin-left: 8px;
+  padding: 0 4px;
+}
+
+.pawprint-close-label {
+  font-size: 18px;
+  line-height: 20px;
+  color: var(--pawprint-tooltip-fg, #1d2330);
+}
+
+.pawprint-body {
+  margin-top: 6px;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--pawprint-tooltip-fg, #1d2330);
+}
+
+.pawprint-footer {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  margin-top: 14px;
+}
+
+.pawprint-progress {
+  flex: 1;
+  font-size: 12px;
+  color: var(--pawprint-tooltip-fg, #1d2330);
+  opacity: 0.6;
+}
+
+.pawprint-actions {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+
+.pawprint-button {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+}
+
+.pawprint-button-primary,
+.pawprint-button-secondary,
+.pawprint-button-plain {
+  margin-left: 8px;
+  padding: 6px 12px;
+  border-radius: 8px;
+}
+
+.pawprint-button-primary {
+  background-color: var(--pawprint-accent, #3d5afe);
+}
+
+.pawprint-button-secondary {
+  border-width: 1px;
+  border-style: solid;
+  border-color: var(--pawprint-accent, #3d5afe);
+}
+
+.pawprint-button-label {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--pawprint-accent, #3d5afe);
+}
+
+.pawprint-button-primary .pawprint-button-label {
+  color: #ffffff;
+}
+
+.pawprint-button-plain .pawprint-button-label {
+  font-weight: 400;
+  color: var(--pawprint-tooltip-fg, #1d2330);
+  opacity: 0.7;
+}

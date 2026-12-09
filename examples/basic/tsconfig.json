@@ -1,0 +1,14 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2022", "DOM"],
+    "jsx": "react-jsx",
+    "jsxImportSource": "@lynx-js/react",
+    "noEmit": true,
+    "types": [],
+    "paths": {
+      "lynx-pawprint": ["../../packages/lynx-pawprint/src/index.ts"]
+    }
+  },
+  "include": ["src", "web", "e2e", "*.ts"]
+}
