@@ -1,6 +1,5 @@
 export { TourProvider, useTour } from "./TourProvider";
 export type { TourProviderProps } from "./TourProvider";
-export { TourOverlay } from "./TourOverlay";
 export { DEFAULT_LABELS } from "./labels";
 export { keyAction } from "./keys";
 export type { KeyAction } from "./keys";

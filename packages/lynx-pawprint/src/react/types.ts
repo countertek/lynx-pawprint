@@ -1,6 +1,6 @@
 import type { ReactNode } from "@lynx-js/react";
 
-import type { OnTargetMissing, Rect, TourState, TourStatus, TourStep } from "../core/index";
+import type { OnTargetMissing, Rect, TourState, TourStatus, TourStep } from "../core/index.js";
 
 /** A step as the ReactLynx layer takes it: title and body may be text or any ReactLynx node. */
 export type Step = TourStep<ReactNode>;

@@ -2,7 +2,7 @@ import { createContext, useContext } from "@lynx-js/react";
 import type { ReactNode } from "@lynx-js/react";
 import type { Context } from "react";
 
-import type { Rect, Size } from "../core/index";
+import type { Rect, Size } from "../core/index.js";
 import type { TooltipRenderProps, TourApi, TourLabels } from "./types";
 
 export interface OverlayModel {

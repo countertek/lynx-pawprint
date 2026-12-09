@@ -126,8 +126,9 @@ tooltip is a `role="dialog"` with `aria-modal` and `aria-labelledby`.
 ## Core
 
 `lynx-pawprint/core` is the headless part, with no dependencies and no JSX: the reducer and
-the placement function that `TourProvider` and the overlay are built on. Like the rest of the
-package its files end in `.jsx`, so it is meant for a ReactLynx app's bundler, not plain Node.
+the placement function that `TourProvider` and the overlay are built on. Its files are plain
+`.js`, so it also imports in plain Node and test runners; the rest of the package ships as
+`.jsx` for a ReactLynx app's bundler.
 
 ```ts
 import { initialTourState, place, tourReducer } from "lynx-pawprint/core";

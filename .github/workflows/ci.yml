@@ -51,6 +51,9 @@ jobs:
       - name: Build
         run: pnpm build
 
+      - name: Import the core from plain Node
+        run: pnpm check:node
+
       - name: Install Playwright's Chromium
         run: pnpm --filter lynx-pawprint-example-basic exec playwright install --with-deps --only-shell chromium
 

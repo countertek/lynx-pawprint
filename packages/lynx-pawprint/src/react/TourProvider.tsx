@@ -9,8 +9,8 @@ import {
 } from "@lynx-js/react";
 import type { ReactNode } from "@lynx-js/react";
 
-import { initialTourState, settleBeforeShow, tourReducer } from "../core/index";
-import type { Rect, Size, TourEvent, TourState } from "../core/index";
+import { initialTourState, settleBeforeShow, tourReducer } from "../core/index.js";
+import type { Rect, Size, TourEvent, TourState } from "../core/index.js";
 import { OverlayContext, TourContext } from "./context";
 import type { OverlayModel } from "./context";
 import { DEFAULT_LABELS } from "./labels";

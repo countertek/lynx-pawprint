@@ -17,7 +17,7 @@ Needs Node 24 and pnpm (the version in `package.json`'s `packageManager`).
 
 ```sh
 pnpm install
-pnpm verify   # lint, format check, typecheck, tests, build
+pnpm verify   # lint, format check, typecheck, tests, build, core import from plain Node
 ```
 
 | Command                             | What it runs                                                                        |

@@ -1,4 +1,4 @@
-import type { Rect } from "../core/index";
+import type { Rect } from "../core/index.js";
 import type { Measurer } from "./types";
 
 interface BoundingClientRect {

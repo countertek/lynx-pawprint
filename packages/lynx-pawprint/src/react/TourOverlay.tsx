@@ -1,8 +1,8 @@
 import { useContext, useEffect, useState } from "@lynx-js/react";
 import type { ReactNode } from "@lynx-js/react";
 
-import { parsePlacement, place } from "../core/index";
-import type { Rect, Size, TooltipPlacement } from "../core/index";
+import { parsePlacement, place } from "../core/index.js";
+import type { Rect, Size, TooltipPlacement } from "../core/index.js";
 import { focusAndAnnounce } from "./accessibility";
 import { OverlayContext } from "./context";
 import { keyAction } from "./keys";
