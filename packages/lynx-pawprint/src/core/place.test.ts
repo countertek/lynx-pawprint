@@ -65,6 +65,24 @@ describe("spec: place() flips to the opposite side, then the side with most room
   });
 });
 
+describe("spec: place() keeps the tooltip inside the viewport margin on every edge", () => {
+  it("centres rather than drawing below a target scrolled past the top edge, off-screen", () => {
+    const scrolledUp = { x: 40, y: -150, width: 300, height: 140 };
+
+    expect(place(scrolledUp, tooltip, phone, { side: "bottom", gap: 10, margin: 8 }).side).toBe(
+      "center",
+    );
+  });
+
+  it("does not put a tooltip into the margin when the gap is smaller than the margin", () => {
+    const topEdge = { x: 0, y: 0, width: 390, height: 2 };
+
+    expect(place(topEdge, tooltip, phone, { side: "bottom", gap: 4, margin: 8 }).side).toBe(
+      "center",
+    );
+  });
+});
+
 describe("spec: place() centres the tooltip when nothing fits", () => {
   it("centres a tooltip too big for any side", () => {
     const fullScreen = { x: 0, y: 0, width: 390, height: 844 };

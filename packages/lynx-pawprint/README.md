@@ -60,9 +60,9 @@ reports `none`, `ready`, `timeout` or `failed`; it never rejects.
 `place(targetRect, tooltipSize, viewport, { side, align, gap, margin, arrowPadding })` returns the
 tooltip's `x`, `y`, the `side` it went to and the `arrow` offset along the edge facing the
 target. It tries the preferred side, then the opposite side, then the remaining sides by most
-room, shifts the tooltip along that side to stay `margin` (default 8) from the viewport edges,
-and centres it (`side: "center"`, `arrow: null`) when no side has room. The arrow offset stays
-at least `arrowPadding` from the tooltip's corners. `parsePlacement("bottom-end")` splits a
+room; a side fits when the tooltip, `gap` away from the target, lies wholly inside the viewport
+`margin` (default 8). It shifts the tooltip along that side to stay inside the margin, and
+centres it (`side: "center"`, `arrow: null`) when no side fits. The arrow offset stays at least `arrowPadding` from the tooltip's corners. `parsePlacement("bottom-end")` splits a
 step's `placement` into `side` and `align`.
 
 ## License

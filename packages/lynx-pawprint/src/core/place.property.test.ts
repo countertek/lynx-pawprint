@@ -14,19 +14,13 @@ const viewportArb: fc.Arbitrary<Size> = fc.record({
 const caseArb = viewportArb.chain((viewport) =>
   fc.record({
     viewport: fc.constant(viewport),
-    target: fc
-      .record({
-        x: fc.integer({ min: 0, max: viewport.width - 1 }),
-        y: fc.integer({ min: 0, max: viewport.height - 1 }),
-      })
-      .chain(({ x, y }) =>
-        fc.record({
-          x: fc.constant(x),
-          y: fc.constant(y),
-          width: fc.integer({ min: 1, max: viewport.width - x }),
-          height: fc.integer({ min: 1, max: viewport.height - y }),
-        }),
-      ),
+    // Targets may sit partly or wholly past any viewport edge, as when scrolled away.
+    target: fc.record({
+      x: fc.integer({ min: -400, max: viewport.width + 100 }),
+      y: fc.integer({ min: -400, max: viewport.height + 100 }),
+      width: fc.integer({ min: 1, max: 400 }),
+      height: fc.integer({ min: 1, max: 400 }),
+    }),
     tooltip: fc.record({
       width: fc.integer({ min: 40, max: 480 }),
       height: fc.integer({ min: 40, max: 400 }),
@@ -44,21 +38,42 @@ const options = (side: Side, align: "start" | "center" | "end") => ({
   arrowPadding: ARROW_PADDING,
 });
 
+// The tooltip box a side would give before any shift along that side, per the spec's rule:
+// a gap away from the target, and it fits only if it lies inside the viewport margin.
 function fits(side: Side, target: Rect, tooltip: Size, viewport: Size): boolean {
-  const vertical = side === "top" || side === "bottom";
-  const room = {
-    top: target.y,
-    bottom: viewport.height - target.y - target.height,
-    left: target.x,
-    right: viewport.width - target.x - target.width,
-  }[side];
-  const main = vertical ? tooltip.height : tooltip.width;
-  const cross = vertical ? tooltip.width : tooltip.height;
+  const boxes: Record<Side, readonly [number, number, number, number, number]> = {
+    top: [
+      target.y - GAP - tooltip.height,
+      target.y - GAP,
+      viewport.height,
+      tooltip.width,
+      viewport.width,
+    ],
+    bottom: [
+      target.y + target.height + GAP,
+      target.y + target.height + GAP + tooltip.height,
+      viewport.height,
+      tooltip.width,
+      viewport.width,
+    ],
+    left: [
+      target.x - GAP - tooltip.width,
+      target.x - GAP,
+      viewport.width,
+      tooltip.height,
+      viewport.height,
+    ],
+    right: [
+      target.x + target.width + GAP,
+      target.x + target.width + GAP + tooltip.width,
+      viewport.width,
+      tooltip.height,
+      viewport.height,
+    ],
+  };
+  const [low, high, span, cross, crossSpan] = boxes[side];
 
-  return (
-    room >= main + GAP + MARGIN &&
-    cross + 2 * MARGIN <= (vertical ? viewport.width : viewport.height)
-  );
+  return low >= MARGIN && high <= span - MARGIN && cross + 2 * MARGIN <= crossSpan;
 }
 
 const OPPOSITE = { top: "bottom", bottom: "top", left: "right", right: "left" } as const;

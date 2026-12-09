@@ -74,6 +74,20 @@ function room(side: Side, target: Rect, viewport: Size): number {
   }
 }
 
+/** Where the tooltip's edge nearest the viewport origin falls along the side's main axis. */
+function mainStart(side: Side, target: Rect, tooltip: Size, gap: number): number {
+  switch (side) {
+    case "top":
+      return target.y - gap - tooltip.height;
+    case "bottom":
+      return target.y + target.height + gap;
+    case "left":
+      return target.x - gap - tooltip.width;
+    case "right":
+      return target.x + target.width + gap;
+  }
+}
+
 function clamp(value: number, min: number, max: number): number {
   return Math.min(Math.max(value, min), max);
 }
@@ -100,8 +114,8 @@ function centred(tooltip: Size, viewport: Size): TooltipPlacement {
 
 /**
  * Places a tooltip next to a target, all in viewport coordinates. It tries the preferred
- * side, then the opposite side, then the remaining sides by most room; the first side with
- * room for the tooltip, the gap and the margin wins. The tooltip then shifts along that
+ * side, then the opposite side, then the remaining sides by most room; the first side where
+ * the tooltip, a gap away from the target, lies wholly inside the viewport margin wins. The tooltip then shifts along that
  * side to stay inside the margin. When no side has room it is centred in the viewport.
  */
 export function place(
@@ -124,9 +138,11 @@ export function place(
     const vertical = isVertical(candidate);
     const main = vertical ? tooltip.height : tooltip.width;
     const cross = vertical ? tooltip.width : tooltip.height;
-    const span = vertical ? viewport.width : viewport.height;
+    const mainSpan = vertical ? viewport.height : viewport.width;
+    const crossSpan = vertical ? viewport.width : viewport.height;
+    const start = mainStart(candidate, target, tooltip, gap);
 
-    return room(candidate, target, viewport) >= main + gap + margin && cross + 2 * margin <= span;
+    return start >= margin && start + main <= mainSpan - margin && cross + 2 * margin <= crossSpan;
   });
 
   if (side === undefined) return centred(tooltip, viewport);
@@ -150,14 +166,7 @@ export function place(
       ? size / 2
       : clamp(targetStart + targetSize / 2 - cross, arrowPadding, size - arrowPadding);
 
-  switch (side) {
-    case "top":
-      return { x: cross, y: target.y - gap - tooltip.height, side, arrow };
-    case "bottom":
-      return { x: cross, y: target.y + target.height + gap, side, arrow };
-    case "left":
-      return { x: target.x - gap - tooltip.width, y: cross, side, arrow };
-    case "right":
-      return { x: target.x + target.width + gap, y: cross, side, arrow };
-  }
+  const start = mainStart(side, target, tooltip, gap);
+
+  return vertical ? { x: cross, y: start, side, arrow } : { x: start, y: cross, side, arrow };
 }
