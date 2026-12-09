@@ -79,6 +79,8 @@ Returns `start(tourId, index?)`, `startIfUnseen(tourId)`, `next()`, `prev()`, `s
 `dismiss()`, `remeasure()`, `handleBack()`, and the current `tourId`, `state`, `step` and
 `progressText` ("2 of 3").
 
+- `start` returns whether the tour started. An unknown id, a tour with no steps or an index
+  past its end returns `false` and leaves a running tour as it is.
 - `startIfUnseen` starts the tour only when storage has no record for `tourId@version`. A tour
   that ends completed, skipped or dismissed is recorded; bump `version` to show it again.
 - `handleBack()` is for the Android back button or gesture: it dismisses a showing tour and

@@ -173,7 +173,7 @@ export function TourOverlay(): ReactNode {
 
   const tour = model?.tour;
   const state = tour?.state;
-  const placementKey = state === undefined ? "" : `${tour?.tourId}:${state.index}`;
+  const placementKey = state === undefined ? "" : `${model?.run}:${tour?.tourId}:${state.index}`;
   const active = state?.value === "active";
 
   useEffect(() => {
@@ -247,7 +247,14 @@ export function TourOverlay(): ReactNode {
   const onTooltipLayout = (event: LayoutEvent): void => {
     const { width, height } = event.detail;
 
-    setTooltip({ key: placementKey, size: { width, height } });
+    setTooltip((current) =>
+      current !== null &&
+      current.key === placementKey &&
+      current.size.width === width &&
+      current.size.height === height
+        ? current
+        : { key: placementKey, size: { width, height } },
+    );
   };
 
   const spread = viewport === null ? 0 : Math.ceil(Math.max(viewport.width, viewport.height));

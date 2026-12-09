@@ -12,6 +12,8 @@ export interface OverlayModel {
   readonly zIndex: number;
   /** The current target's rect relative to the Lynx view; null for a centred step or before the first measure. */
   readonly spot: Rect | null;
+  /** Counts tour starts, so a replay never reuses sizes measured in an earlier run. */
+  readonly run: number;
   readonly setViewport: (viewport: Size & { readonly x: number; readonly y: number }) => void;
   readonly viewport: (Size & { readonly x: number; readonly y: number }) | null;
   readonly renderTooltip: ((props: TooltipRenderProps) => ReactNode) | undefined;

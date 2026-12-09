@@ -80,19 +80,36 @@ export function TourProvider(props: TourProviderProps): ReactNode {
   const [spot, setSpot] = useState<{ readonly index: number; readonly rect: Rect } | null>(null);
   const [viewport, setViewport] = useState<Viewport | null>(null);
 
-  const latest = useRef({ state, tourId, props, measurer });
-  latest.current = { state, tourId, props, measurer };
+  // Adapters and callbacks are read from here, never from effect dependencies, so a parent
+  // passing an inline storage or measurer object does not re-run status or resolving effects.
+  const latest = useRef({ state, tourId, props, measurer, storage });
+  latest.current = { state, tourId, props, measurer, storage };
+
+  // Bumped by every measure and every start; a measure applies its answer only while it is still
+  // the newest, so an older answer cannot overwrite a newer spotlight.
+  const measureSeq = useRef(0);
+  const lastViewport = useRef<Viewport | null>(null);
 
   const start = useCallback((id: string, index = 0) => {
     const tour = latest.current.props.tours.find((candidate) => candidate.id === id);
 
-    if (tour === undefined) return;
+    if (tour === undefined) return false;
 
+    const started = tourReducer(initialTourState(tour.steps, tour.onTargetMissing), {
+      type: "START",
+      index,
+    });
+
+    // A tour with no steps or an index past its end leaves any running tour alone.
+    if (started.value === "inactive") return false;
+
+    measureSeq.current += 1;
     setTourId(id);
     setRun((n) => n + 1);
     setSpot(null);
-    dispatch({ type: "LOAD", state: initialTourState(tour.steps, tour.onTargetMissing) });
-    dispatch({ type: "START", index });
+    dispatch({ type: "LOAD", state: started });
+
+    return true;
   }, []);
 
   const startIfUnseen = useCallback(
@@ -101,13 +118,11 @@ export function TourProvider(props: TourProviderProps): ReactNode {
 
       if (tour === undefined) return false;
 
-      if ((await storage.get(seenKey(tour))) !== null) return false;
+      if ((await latest.current.storage.get(seenKey(tour))) !== null) return false;
 
-      start(id);
-
-      return true;
+      return start(id);
     },
-    [start, storage],
+    [start],
   );
 
   const remeasure = useCallback(() => {
@@ -117,12 +132,23 @@ export function TourProvider(props: TourProviderProps): ReactNode {
     if (current.value !== "active" || target === undefined) return;
 
     const index = current.index;
+    const seq = (measureSeq.current += 1);
 
-    void latest.current.measurer.measure(target, { scroll: false }).then((rect) => {
-      const now = latest.current.state;
+    latest.current.measurer.measure(target, { scroll: false }).then(
+      (rect) => {
+        const now = latest.current.state;
 
-      if (rect !== null && now.value === "active" && now.index === index) setSpot({ index, rect });
-    });
+        if (
+          rect !== null &&
+          seq === measureSeq.current &&
+          now.value === "active" &&
+          now.index === index
+        )
+          setSpot({ index, rect });
+      },
+      // A failed remeasure keeps the last good spotlight; the next resize or step measures again.
+      () => {},
+    );
   }, []);
 
   const handleBack = useCallback(() => {
@@ -139,12 +165,22 @@ export function TourProvider(props: TourProviderProps): ReactNode {
   // web sends no onWindowResize, and this covers it there.
   const onViewport = useCallback(
     (next: Viewport) => {
-      setViewport((current) => {
-        if (current !== null && (current.width !== next.width || current.height !== next.height))
-          remeasure();
+      const current = lastViewport.current;
 
-        return next;
-      });
+      if (
+        current !== null &&
+        current.x === next.x &&
+        current.y === next.y &&
+        current.width === next.width &&
+        current.height === next.height
+      )
+        return;
+
+      lastViewport.current = next;
+      setViewport(next);
+
+      if (current !== null && (current.width !== next.width || current.height !== next.height))
+        remeasure();
     },
     [remeasure],
   );
@@ -160,10 +196,13 @@ export function TourProvider(props: TourProviderProps): ReactNode {
 
     if (step === undefined) return;
 
+    const seq = (measureSeq.current += 1);
+    const isCurrent = (): boolean => live && seq === measureSeq.current;
+
     void (async () => {
       await settleBeforeShow(step);
 
-      if (!live) return;
+      if (!isCurrent()) return;
 
       if (step.target === undefined) {
         dispatch({ type: "TARGET.RESOLVED", index });
@@ -171,9 +210,12 @@ export function TourProvider(props: TourProviderProps): ReactNode {
         return;
       }
 
-      const rect = await measurer.measure(step.target, { scroll: true });
+      // A measurer that rejects counts as a missing target, so the tour never sticks in resolving.
+      const rect = await latest.current.measurer
+        .measure(step.target, { scroll: true })
+        .catch(() => null);
 
-      if (!live) return;
+      if (!isCurrent()) return;
 
       if (rect === null) {
         dispatch({ type: "TARGET.NOT_FOUND", index });
@@ -188,7 +230,7 @@ export function TourProvider(props: TourProviderProps): ReactNode {
     return () => {
       live = false;
     };
-  }, [state.value, state.index, state.steps, measurer, run]);
+  }, [state.value, state.index, state.steps, run]);
 
   useEffect(() => {
     if (state.status === null || tourId === null) return;
@@ -202,9 +244,11 @@ export function TourProvider(props: TourProviderProps): ReactNode {
     ) {
       const tour = latest.current.props.tours.find((candidate) => candidate.id === tourId);
 
-      if (tour !== undefined) void storage.set(seenKey(tour), state.status);
+      // A failed write only means the tour may show again; the ending itself already happened.
+      if (tour !== undefined)
+        latest.current.storage.set(seenKey(tour), state.status).catch(() => {});
     }
-  }, [state.status, run, tourId, storage]);
+  }, [state.status, run, tourId]);
 
   useEffect(() => {
     const step = state.steps[state.index];
@@ -241,12 +285,17 @@ export function TourProvider(props: TourProviderProps): ReactNode {
       labels,
       keyboard,
       zIndex,
-      spot: !state.centered && spot !== null ? spot.rect : null,
+      // Only the shown step's own rect: while the next step resolves, the last one's hole is gone.
+      spot:
+        state.value === "active" && !state.centered && spot?.index === state.index
+          ? spot.rect
+          : null,
+      run,
       viewport,
       setViewport: onViewport,
       renderTooltip,
     }),
-    [tour, labels, keyboard, zIndex, state.centered, spot, viewport, onViewport, renderTooltip],
+    [tour, labels, keyboard, zIndex, state, spot, run, viewport, onViewport, renderTooltip],
   );
 
   return (

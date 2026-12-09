@@ -39,8 +39,8 @@ export interface TourLabels {
 }
 
 export interface TourApi {
-  /** Starts a tour by id, at `index` (default 0). Unknown ids are ignored. */
-  readonly start: (tourId: string, index?: number) => void;
+  /** Starts a tour by id, at `index` (default 0), and returns whether it started. An unknown id, a tour with no steps or an index past its end leaves any running tour alone. */
+  readonly start: (tourId: string, index?: number) => boolean;
   /** Starts a tour only when its storage holds no record for `tourId@version`; resolves whether it started. */
   readonly startIfUnseen: (tourId: string) => Promise<boolean>;
   readonly next: () => void;
