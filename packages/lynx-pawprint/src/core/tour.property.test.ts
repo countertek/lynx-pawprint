@@ -2,7 +2,6 @@ import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import {
   initialTourState,
-  isLastStep,
   tourReducer,
   type TourEvent,
   type TourState,
@@ -60,7 +59,7 @@ function endingStatus(
     case "SKIP":
       return ["skipped"];
     case "DISMISS":
-      return [isLastStep(before) ? "completed" : "dismissed"];
+      return [before.index === before.steps.length - 1 ? "completed" : "dismissed"];
     case "STEP.NEXT":
       return ["completed"];
     case "STEPS.SET":
