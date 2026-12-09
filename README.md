@@ -8,6 +8,8 @@ the API.
 
 - `packages/lynx-pawprint` – the published package, with the headless core at
   `lynx-pawprint/core`.
+- `examples/basic` – a notes screen with a 3-step tour, built for Lynx and for web. See its
+  [README](examples/basic/README.md).
 
 ## Development
 
@@ -18,16 +20,19 @@ pnpm install
 pnpm verify   # lint, format check, typecheck, tests, build
 ```
 
-| Command                             | What it runs                                                      |
-| ----------------------------------- | ----------------------------------------------------------------- |
-| `pnpm lint`                         | oxlint with type-aware rules                                      |
-| `pnpm format` / `pnpm format:check` | oxfmt                                                             |
-| `pnpm typecheck`                    | TypeScript, per package                                           |
-| `pnpm test`                         | Vitest unit and fast-check property tests                         |
-| `pnpm build`                        | Rslib: unbundled ESM and `.d.ts` in `packages/lynx-pawprint/dist` |
+| Command                             | What it runs                                                                        |
+| ----------------------------------- | ----------------------------------------------------------------------------------- |
+| `pnpm lint`                         | oxlint with type-aware rules                                                        |
+| `pnpm format` / `pnpm format:check` | oxfmt                                                                               |
+| `pnpm typecheck`                    | TypeScript, per package                                                             |
+| `pnpm test`                         | Vitest unit, fast-check property and ReactLynx render tests                         |
+| `pnpm build`                        | Rslib: unbundled ESM and `.d.ts` in `packages/lynx-pawprint/dist`, then the example |
+| `pnpm e2e`                          | Playwright on the example's web build (run `pnpm build` first)                      |
 
 lefthook runs the formatter and linter on staged files before each commit, and the typecheck
-before each push. CI runs every step above on Ubuntu for each pull request.
+before each push. CI runs every step above on Ubuntu for each pull request. `pnpm e2e` needs
+Playwright's Chromium once: `pnpm --filter lynx-pawprint-example-basic exec playwright install
+chromium`.
 
 Commits follow [Conventional Commits](https://www.conventionalcommits.org); releases are cut from
 them. See [RELEASING.md](RELEASING.md).

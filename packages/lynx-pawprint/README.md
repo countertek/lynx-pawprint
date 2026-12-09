@@ -65,7 +65,7 @@ this notes screen, runnable on web.
 | `keyboard`       | `true`         | Esc dismisses, ArrowRight and Enter go next, ArrowLeft goes back. `false` turns them off. |
 | `zIndex`         | `1000`         | z-index of the overlay.                                                                   |
 | `labels`         | English        | `next`, `back`, `done`, `skip`, `close` and `progress(current, total)`.                   |
-| `renderTooltip`  | built-in       | Draws the tooltip's content; the overlay still places it and draws the arrow.             |
+| `renderTooltip`  | built-in       | A render function, without hooks, for the tooltip content; the overlay places it.         |
 | `measurer`       | selector query | Finds and measures targets; swap it in tests.                                             |
 | `onStepChange`   |                | `(step, index, tourId)` when a step shows.                                                |
 | `onStatusChange` |                | `(status, tourId)`: `started`, `completed`, `skipped`, `dismissed` or `not-found`.        |

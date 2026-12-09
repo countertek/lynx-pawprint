@@ -11,7 +11,8 @@
     "typecheck": "pnpm -r --if-present typecheck",
     "test": "vitest run",
     "verify": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm test && pnpm build",
-    "prepare": "lefthook install"
+    "prepare": "lefthook install",
+    "e2e": "pnpm --filter lynx-pawprint-example-basic e2e"
   },
   "devDependencies": {
     "fast-check": "4.10.2",

@@ -5,3 +5,6 @@ coverage
 *.tgz
 .DS_Store
 .pnpm-store
+dist-web
+test-results
+playwright-report
