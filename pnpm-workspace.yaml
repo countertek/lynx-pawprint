@@ -1,0 +1,8 @@
+packages:
+  - "packages/*"
+
+engineStrict: true
+preferWorkspacePackages: true
+allowBuilds:
+  lefthook: true
+minimumReleaseAge: 7200

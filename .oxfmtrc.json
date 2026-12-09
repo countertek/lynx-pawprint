@@ -1,0 +1,10 @@
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "printWidth": 100,
+  "ignorePatterns": [
+    "pnpm-lock.yaml",
+    "**/CHANGELOG.md",
+    ".release-please-manifest.json",
+    "LICENSE"
+  ]
+}
