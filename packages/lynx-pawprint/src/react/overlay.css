@@ -43,18 +43,53 @@
   padding: var(--pawprint-spot-padding, 6px);
   margin-left: calc(var(--pawprint-spot-padding, 6px) * -1);
   margin-top: calc(var(--pawprint-spot-padding, 6px) * -1);
-  border-radius: var(--pawprint-spot-radius, 10px);
 }
 
-.pawprint-spotlight {
+/*
+ * The frame draws the dim: one view over the root whose borders reach from each edge to the
+ * grown hole. Inside the hole's box the shape's shadow, spread by the corner radius and clipped
+ * by the spotlight, dims only the four rounded corners. The dim is neither one shadow spread
+ * across the screen, which iOS drops (a 3000 px spread draws nothing), nor painted by the four
+ * blockers, whose shared edges show light seams at a fractional pixel ratio.
+ */
+.pawprint-frame {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  border-style: solid;
+  border-color: var(--pawprint-dim, rgba(15, 18, 25, 0.62));
   pointer-events: none;
 }
 
-/* Blockers are clear; the spotlight's shadow draws the dim. They stop at the grown hole. */
+.pawprint-spotlight {
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.pawprint-spotlight-shape {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: var(--pawprint-spot-radius, 10px);
+  box-shadow:
+    inset 0 0 0 2px var(--pawprint-ring, rgba(255, 255, 255, 0.9)),
+    0 0 0 var(--pawprint-spot-radius, 10px) var(--pawprint-dim, rgba(15, 18, 25, 0.62));
+}
+
+/* Blockers are clear and only catch taps. They stop at the grown hole. */
 .pawprint-blocker {
   position: absolute;
   pointer-events: auto;
   background-color: transparent;
+}
+
+.pawprint-hole-cover {
+  border-radius: var(--pawprint-spot-radius, 10px);
 }
 
 .pawprint-blocker-top {
