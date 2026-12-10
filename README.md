@@ -8,7 +8,8 @@ the API.
 
 - `packages/lynx-pawprint` – the published package, with the headless core at
   `lynx-pawprint/core`.
-- `examples/basic` – a notes screen with a 3-step tour, built for Lynx and for web. See its
+- `examples/basic` – a notes screen with a 3-step tour, built for Lynx and for web, with a
+  Lynxtron host for macOS and Windows. See its
   [README](examples/basic/README.md).
 
 ## Development
@@ -30,7 +31,9 @@ pnpm verify   # lint, format check, typecheck, tests, build, core import from pl
 | `pnpm e2e`                          | Playwright on the example's web build (run `pnpm build` first)                      |
 
 lefthook runs the formatter and linter on staged files before each commit, and the typecheck
-before each push. CI runs every step above on Ubuntu for each pull request. `pnpm e2e` needs
+before each push. CI runs every step above on Ubuntu for each pull request. The Desktop workflow
+walks the example's tour in its Lynxtron host on Windows and macOS runners; see the example's
+[README](examples/basic/README.md#desktop). `pnpm e2e` needs
 Playwright's Chromium once: `pnpm --filter lynx-pawprint-example-basic exec playwright install
 chromium`.
 

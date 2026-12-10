@@ -50,6 +50,19 @@ adb shell am start -a android.intent.action.VIEW \
 Each step's dim and ring should sit on its target, as on web. The example keeps "tour seen" in
 memory, so the tour starts again each time the bundle opens.
 
+### macOS and Windows
+
+On desktop the example opens in a small [Lynxtron](https://lynxjs.org/next/lynxtron/) host,
+`desktop/main.cjs`, which loads the same `main.lynx.bundle` in a phone-sized window. Lynx's
+Clay renderer draws it. After `pnpm build`:
+
+```sh
+pnpm --filter lynx-pawprint-example-basic desktop
+```
+
+The first run unpacks the Lynxtron runtime that `pnpm install` fetched for your platform
+(macOS on Apple silicon or Intel, Windows on x64).
+
 ## End-to-end tests
 
 `e2e/notes-tour.spec.ts` drives the web build in Chromium at a phone-sized viewport. For each
@@ -61,3 +74,20 @@ pnpm --filter lynx-pawprint-example-basic exec playwright install chromium   # o
 pnpm build
 pnpm e2e
 ```
+
+### Desktop
+
+`desktop/check-tour.mjs` walks the same tour in the desktop host. It starts the host with
+Lynxtron's DevTool runtime and reads the page through [agent-lynx](https://www.npmjs.com/package/agent-lynx).
+For each step it checks that the spotlight's hole has the target's position and size, and it
+checks the interactive step, the flip and Done. It saves a screenshot of each step and the
+host's log in `desktop-results/`, or in the folder you pass it.
+
+```sh
+pnpm build
+pnpm --filter lynx-pawprint-example-basic desktop:check
+```
+
+On a fresh install the runtime turns DevTool on at the first connection and lists the page only
+in new windows, so the check restarts the host once when no page shows. The Desktop workflow
+runs it on Windows and macOS runners for each pull request and keeps the screenshots.

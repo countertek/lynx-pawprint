@@ -4,7 +4,7 @@ Product tours for [Lynx](https://lynxjs.org) (ReactLynx) apps. The tour logic is
 kept apart from rendering, and the overlay is drawn with ordinary Lynx views, so it runs where
 there is no DOM: web, iOS, Android and the desktop renderer.
 
-> Early work: proven on web. iOS, Android and the desktop renderer come next.
+> Early work: proven on web, iOS, Android, macOS and Windows with the example app.
 
 ## Install
 
