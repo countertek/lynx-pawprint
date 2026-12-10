@@ -257,7 +257,19 @@ export function TourOverlay(): ReactNode {
     );
   };
 
-  const spread = viewport === null ? 0 : Math.ceil(Math.max(viewport.width, viewport.height));
+  const hole = spot === null ? null : grow(spot, padding);
+
+  // Border widths of the dim frame, from each viewport edge to the grown hole; zero where the
+  // hole runs past the edge.
+  const frame =
+    hole === null || viewport === null
+      ? null
+      : {
+          top: Math.max(0, hole.y),
+          left: Math.max(0, hole.x),
+          bottom: Math.max(0, viewport.height - hole.y - hole.height),
+          right: Math.max(0, viewport.width - hole.x - hole.width),
+        };
 
   const content =
     step === null
@@ -286,6 +298,17 @@ export function TourOverlay(): ReactNode {
         />
       ) : (
         <>
+          {frame === null ? null : (
+            <view
+              className="pawprint-frame"
+              style={{
+                borderTopWidth: `${frame.top}px`,
+                borderLeftWidth: `${frame.left}px`,
+                borderBottomWidth: `${frame.bottom}px`,
+                borderRightWidth: `${frame.right}px`,
+              }}
+            />
+          )}
           <view
             className="pawprint-spotlight"
             style={{
@@ -293,10 +316,11 @@ export function TourOverlay(): ReactNode {
               top: `${spot.y}px`,
               width: `${spot.width}px`,
               height: `${spot.height}px`,
-              boxShadow: `inset 0 0 0 2px var(--pawprint-ring, rgba(255, 255, 255, 0.9)), 0 0 0 ${spread}px var(--pawprint-dim, rgba(15, 18, 25, 0.62))`,
             }}
             bindlayoutchange={onSpotLayout}
-          />
+          >
+            <view className="pawprint-spotlight-shape" />
+          </view>
           <view
             className="pawprint-blocker pawprint-blocker-top"
             style={{ top: "0px", left: "0px", right: "0px", height: `${spot.y}px` }}

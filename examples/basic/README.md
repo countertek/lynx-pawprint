@@ -23,8 +23,32 @@ pnpm --filter lynx-pawprint-example-basic exec rsbuild preview -c web/rsbuild.co
 Then open the address it prints. `web/` holds the host page, which loads `main.web.bundle`
 into a `<lynx-view>`.
 
-For iOS and Android, `pnpm --filter lynx-pawprint-example-basic dev` serves
-`main.lynx.bundle` for Lynx Explorer.
+### iOS and Android
+
+The example runs in [Lynx Explorer](https://github.com/lynx-family/lynx/releases) (the
+`LynxExplorer-arm64.app.tar.gz` and `LynxExplorer-noasan-release.apk` assets), on a simulator or
+a device. Build the package once, then serve the Lynx bundle:
+
+```sh
+pnpm --filter lynx-pawprint build
+pnpm --filter lynx-pawprint-example-basic dev    # prints the main.lynx.bundle address
+```
+
+Paste the printed address into Lynx Explorer, or open it from the command line:
+
+```sh
+# iOS simulator: launch Explorer straight into the bundle
+SIMCTL_CHILD_lynx_initial_url=http://localhost:3000/main.lynx.bundle \
+  xcrun simctl launch booted com.lynx.LynxExplorer
+
+# Android emulator: forward the port, then open the bundle by link
+adb reverse tcp:3000 tcp:3000
+adb shell am start -a android.intent.action.VIEW \
+  -d "'lynx://open?url=http%3A%2F%2Flocalhost%3A3000%2Fmain.lynx.bundle'"
+```
+
+Each step's dim and ring should sit on its target, as on web. The example keeps "tour seen" in
+memory, so the tour starts again each time the bundle opens.
 
 ## End-to-end tests
 

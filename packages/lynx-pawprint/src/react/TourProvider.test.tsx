@@ -221,6 +221,23 @@ describe("TourProvider and TourOverlay", () => {
     expect(harness.statuses).toEqual(["started", "completed"]);
   });
 
+  // iOS and Android Lynx ignore var() in an inline style, so a themed colour set there drew no
+  // dim and no ring in Lynx Explorer; the theme variables belong in the stylesheet only.
+  it("puts no var() in any inline style of the running overlay", async () => {
+    const harness = mount([NOTES_TOUR], fakeMeasurer(READINGS));
+
+    await startAndLayOut(harness);
+
+    const styled = [...harness.container.querySelectorAll("[style]")];
+
+    expect(styled.length).toBeGreaterThan(0);
+    expect(
+      styled
+        .map((element) => element.getAttribute("style"))
+        .filter((style) => style?.includes("var(")),
+    ).toEqual([]);
+  });
+
   it("leaves the hole open only on an interactive step", async () => {
     const harness = mount([NOTES_TOUR], fakeMeasurer(READINGS));
 

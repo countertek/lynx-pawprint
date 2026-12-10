@@ -95,16 +95,17 @@ again on `onWindowResize`, when the overlay's own size changes, and on `remeasur
 
 ### Overlay and theming
 
-The overlay is a fixed layer drawn with ordinary views: a spotlight whose box shadow dims
-everything around the target, four clear views that catch taps outside it, a fifth over the
-target unless the step is interactive, and the tooltip with a rotated-square arrow. The tooltip
-goes on the step's `placement` side, flips to the opposite side, then to the side with most
-room, and is centred when nothing fits.
+The overlay is a fixed layer drawn with ordinary views: a frame whose borders dim everything
+around the target, a spotlight over the target whose clipped box shadow draws the ring and dims
+its rounded corners, four clear views that catch taps outside it, a fifth over the target unless
+the step is interactive, and the tooltip with a rotated-square arrow. The tooltip goes on the
+step's `placement` side, flips to the opposite side, then to the side with most room, and is
+centred when nothing fits.
 
-Each part has a class name to style: `pawprint-root`, `pawprint-backdrop`, `pawprint-spotlight`,
-`pawprint-blocker`, `pawprint-tooltip`, `pawprint-arrow`, `pawprint-title`, `pawprint-body`,
-`pawprint-progress` and `pawprint-button`. Colours and sizes come from CSS variables, set on
-`.pawprint-root` or an ancestor:
+Each part has a class name to style: `pawprint-root`, `pawprint-backdrop`, `pawprint-frame`,
+`pawprint-spotlight`, `pawprint-spotlight-shape`, `pawprint-blocker`, `pawprint-tooltip`,
+`pawprint-arrow`, `pawprint-title`, `pawprint-body`, `pawprint-progress` and `pawprint-button`.
+Colours and sizes come from CSS variables, set on `.pawprint-root` or an ancestor:
 
 | Variable                  | Default                    |
 | ------------------------- | -------------------------- |
