@@ -5,5 +5,6 @@ packages:
 engineStrict: true
 preferWorkspacePackages: true
 allowBuilds:
+  "@lynx-js/lynxtron": false
   lefthook: true
 minimumReleaseAge: 7200
