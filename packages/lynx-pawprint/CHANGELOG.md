@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.1](https://github.com/countertek/lynx-pawprint/compare/v0.1.0...v0.1.1) (2026-12-12)
+
+
+### Miscellaneous Chores
+
+* **release:** release 0.1.1 ([c625a07](https://github.com/countertek/lynx-pawprint/commit/c625a07574f60c39e77b4074cd3f68487ab0c06c))
+
 ## [0.1.0](https://github.com/countertek/lynx-pawprint/compare/v0.0.1...v0.1.0) (2026-12-10)
 
 
