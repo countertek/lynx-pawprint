@@ -1,12 +1,47 @@
-# lynx-pawprint
+<div align="center" markdown>
 
-Product tours for [Lynx](https://lynxjs.org) (ReactLynx) apps. The tour logic is headless and
-kept apart from rendering, and the overlay is drawn with ordinary Lynx views, so it runs where
-there is no DOM: web, iOS, Android and the desktop renderer.
+# 🐾 lynx-pawprint
 
-> Early work: proven on web, iOS, Android, macOS and Windows with the example app.
+**Product tours for Lynx apps.** A headless tour reducer, a `TourProvider` and a spotlight overlay drawn with ordinary Lynx views, so the same tour runs on web, iOS, Android, macOS and Windows.
 
-## Install
+**[Example](https://github.com/countertek/lynx-pawprint/tree/main/examples/basic)** · **[Core](#-core)** · **[Releasing](https://github.com/countertek/lynx-pawprint/blob/main/RELEASING.md)**
+
+[![npm](https://img.shields.io/npm/v/lynx-pawprint?logo=npm)](https://www.npmjs.com/package/lynx-pawprint)
+[![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](https://github.com/countertek/lynx-pawprint/blob/main/LICENSE)
+[![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+[![Lynx](https://img.shields.io/badge/Lynx-ReactLynx-black)](https://lynxjs.org)
+
+[Changelog](https://github.com/countertek/lynx-pawprint/blob/main/packages/lynx-pawprint/CHANGELOG.md) · [Report Bug](https://github.com/countertek/lynx-pawprint/issues) · [Request Feature](https://github.com/countertek/lynx-pawprint/issues)
+
+<img src="https://raw.githubusercontent.com/countertek/lynx-pawprint/main/docs/assets/tour-step-1.png" alt="Step 1 of 3: the + New button is ringed and a tooltip titled Write a note sits below it" width="240"> <img src="https://raw.githubusercontent.com/countertek/lynx-pawprint/main/docs/assets/tour-step-2.png" alt="Step 2 of 3: the Trip to Kyoto note is ringed with the tooltip below it" width="240"> <img src="https://raw.githubusercontent.com/countertek/lynx-pawprint/main/docs/assets/tour-step-3.png" alt="Step 3 of 3: the Settings tab is ringed and the tooltip flipped above it" width="240">
+
+<sub>The notes example's 3-step tour, drawn by Lynx's desktop renderer on macOS.</sub>
+
+</div>
+
+## 🎯 When to use this
+
+You are building a **ReactLynx** app and want a first-run walkthrough: dim the screen, ring one element at a time and explain it in a tooltip. Lynx has no DOM, so DOM-based tour libraries do not apply; this one measures targets with Lynx's selector query and draws everything with Lynx views.
+
+| Need                           | What you get                                                                                                 |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------ |
+| **One tour on every platform** | The same overlay on web, iOS, Android, macOS and Windows, proven with the example app                        |
+| **Headless logic**             | `lynx-pawprint/core`: a pure reducer and a placement function with no dependencies, importable in plain Node |
+| **Seen-once tours**            | `startIfUnseen` with your own `storage`, keyed by `tourId@version`                                           |
+| **Your own look**              | CSS variables and a class name per overlay part; `renderTooltip` for custom content                          |
+| **Accessible by default**      | Exclusive accessibility focus, announced steps, labelled buttons                                             |
+
+## 📱 Platforms
+
+| Platform    | Status | How it is checked                                                    |
+| ----------- | ------ | -------------------------------------------------------------------- |
+| **Web**     | Proven | Playwright walks the example's tour                                  |
+| **iOS**     | Proven | Example in Lynx Explorer on a simulator                              |
+| **Android** | Proven | Example in Lynx Explorer on an emulator                              |
+| **macOS**   | Proven | Lynxtron host; a check compares each spotlight with its target's box |
+| **Windows** | Proven | The same check on a GitHub Actions runner                            |
+
+## 📦 Install
 
 ```sh
 pnpm add lynx-pawprint
@@ -15,7 +50,7 @@ pnpm add lynx-pawprint
 `@lynx-js/react` and `@lynx-js/types` are peer dependencies. The package ships JSX, which the
 app's ReactLynx plugin compiles, so nothing else needs setting up.
 
-## Usage
+## 🚀 Usage
 
 Give each target an `id`, wrap the screen in `TourProvider`, and start the tour from `useTour()`.
 
@@ -93,7 +128,7 @@ The default measurer runs `lynx.createSelectorQuery()` on the background thread:
 the target into view and reads its `boundingClientRect` when a step is entered, and reads it
 again on `onWindowResize`, when the overlay's own size changes, and on `remeasure()`.
 
-### Overlay and theming
+### 🎨 Overlay and theming
 
 The overlay is a fixed layer drawn with ordinary views: a frame whose borders dim everything
 around the target, a spotlight over the target whose clipped box shadow draws the ring and dims
@@ -117,14 +152,14 @@ Colours and sizes come from CSS variables, set on `.pawprint-root` or an ancesto
 | `--pawprint-tooltip-fg`   | `#1d2330`                  |
 | `--pawprint-accent`       | `#3d5afe`                  |
 
-### Accessibility
+### ♿ Accessibility
 
 The overlay takes `accessibility-exclusive-focus`, so a screen reader stays inside the tour.
 Each step moves accessibility focus to the tooltip and announces its title and progress where
 the host supports `lynx.accessibilityAnnounce`. Buttons carry labels from `labels`. On web the
 tooltip is a `role="dialog"` with `aria-modal` and `aria-labelledby`.
 
-## Core
+## 🧩 Core
 
 `lynx-pawprint/core` is the headless part, with no dependencies and no JSX: the reducer and
 the placement function that `TourProvider` and the overlay are built on. Its files are plain
@@ -179,6 +214,16 @@ room; a side fits when the tooltip, `gap` away from the target, lies wholly insi
 centres it (`side: "center"`, `arrow: null`) when no side fits. The arrow offset stays at least `arrowPadding` from the tooltip's corners. `parsePlacement("bottom-end")` splits a
 step's `placement` into `side` and `align`.
 
-## License
+## 🔗 Links
 
-Apache-2.0
+- [Example app](https://github.com/countertek/lynx-pawprint/tree/main/examples/basic)
+- [Releasing](https://github.com/countertek/lynx-pawprint/blob/main/RELEASING.md)
+- [License (Apache-2.0)](https://github.com/countertek/lynx-pawprint/blob/main/LICENSE)
+- [Issues](https://github.com/countertek/lynx-pawprint/issues)
+
+---
+
+#### 📝 License
+
+Copyright © 2026 [countertek](https://github.com/countertek). <br />
+This project is [Apache-2.0](https://github.com/countertek/lynx-pawprint/blob/main/LICENSE) licensed.
