@@ -3,6 +3,9 @@ name: Release
 on:
   push:
     branches: [main]
+  # Stages the version in packages/lynx-pawprint/package.json again, for a release whose
+  # publish job failed after release-please had already tagged it.
+  workflow_dispatch:
 
 permissions: {}
 
@@ -31,7 +34,7 @@ jobs:
   publish:
     name: publish to npm
     needs: release-please
-    if: needs.release-please.outputs.release_created == 'true'
+    if: needs.release-please.outputs.release_created == 'true' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     # npm trusted publishing: npm exchanges this job's OIDC token for a one-time publish
@@ -63,7 +66,9 @@ jobs:
       - name: Build
         run: pnpm build
 
-      # Trusted publishing needs npm 11.5.1 or later; Node 24 bundles a newer npm.
-      - name: Publish
+      # Trusted publishing needs npm 11.5.1 or later; Node 24 bundles a newer npm. The trusted
+      # publisher leaves "Allow npm publish" off, so the workflow can only stage the version; a
+      # maintainer approves it on npmjs.com, which needs their two-factor authentication.
+      - name: Stage for publishing
         working-directory: packages/lynx-pawprint
-        run: npm publish --provenance --access public
+        run: npm stage publish --provenance --access public
