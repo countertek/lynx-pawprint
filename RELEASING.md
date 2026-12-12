@@ -12,8 +12,10 @@ token is stored in the repository.
    `packages/lynx-pawprint/CHANGELOG.md`.
 2. Before 1.0, `feat` bumps the minor version, `fix` the patch, and a breaking change the minor.
 3. Merging the release pull request tags `vX.Y.Z`, creates the GitHub release and runs the
-   `publish` job, which tests, builds and runs `npm publish --provenance` using the job's OIDC
-   token.
+   `publish` job, which tests, builds and runs `npm stage publish --provenance` using the job's OIDC
+   token. Staging uploads the version without releasing it: a maintainer then approves it on
+   npmjs.com (or with `npm stage approve <stage-id>`), which asks for their two-factor
+   authentication, and only then does the version go live.
 
 The release pull request is opened with the workflow's own token, and GitHub does not start
 other workflows for pull requests opened that way, so CI does not run on it by itself. Its
@@ -44,6 +46,12 @@ Actions** and enter:
 | Repository           | `lynx-pawprint` |
 | Workflow filename    | `release.yml`   |
 | Environment          | leave empty     |
+
+Leave **Allow npm publish** and **Allow npm dist-tag** unticked: npm marks direct publishing as
+not recommended, and the workflow only needs the always-allowed `npm stage publish`.
+
+If the publish job fails after release-please has tagged a version, fix the cause and run the
+**Release** workflow by hand (Actions, Run workflow) on `main` to stage that version again.
 
 Optionally, under **Publishing access**, require two-factor authentication and disallow tokens,
 so only the workflow can publish.
