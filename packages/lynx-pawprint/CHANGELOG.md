@@ -1,0 +1,15 @@
+# Changelog
+
+## [0.1.0](https://github.com/countertek/lynx-pawprint/compare/v0.0.1...v0.1.0) (2026-12-10)
+
+
+### Features
+
+* add TourProvider, useTour() and TourOverlay with a notes example proven on web ([0ca406c](https://github.com/countertek/lynx-pawprint/commit/0ca406c4293ec27a9be68ae4a1b8eef650869939))
+* bootstrap lynx-pawprint with the headless tour core ([dda8bb5](https://github.com/countertek/lynx-pawprint/commit/dda8bb537a8f6b0f01f838dbc3961ea76f2d58cb))
+* **example:** run the notes tour on macOS and Windows in a Lynxtron host ([d53b6a9](https://github.com/countertek/lynx-pawprint/commit/d53b6a928145a6a53ae60b238386d5a62fb3bef2))
+
+
+### Bug Fixes
+
+* **overlay:** draw the spotlight's dim and ring on iOS and Android ([c92b1ae](https://github.com/countertek/lynx-pawprint/commit/c92b1ae665b3ada349d625e4436165c274b23146))

@@ -1,6 +1,6 @@
 {
   "name": "lynx-pawprint",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "description": "Product tours for Lynx (ReactLynx) apps, drawn with native views on every Lynx platform.",
   "keywords": [
     "lynx",
