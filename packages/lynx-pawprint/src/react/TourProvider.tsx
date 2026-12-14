@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useGlobalProps,
   useLynxGlobalEventListener,
   useMemo,
   useReducer,
@@ -44,6 +45,11 @@ export interface TourProviderProps {
   readonly measurer?: Measurer;
   readonly onStepChange?: StepListener;
   readonly onStatusChange?: StatusListener;
+  /**
+   * Turns off the overlay's fades and glides, so every change is a cut. Left unset, it follows
+   * `prefersReducedMotion` in the host's globalProps; Lynx has no reduced-motion query of its own.
+   */
+  readonly reducedMotion?: boolean;
 }
 
 type ProviderEvent =
@@ -66,6 +72,9 @@ export function TourProvider(props: TourProviderProps): ReactNode {
     measurer = selectorQueryMeasurer,
     renderTooltip,
   } = props;
+
+  const globalProps = useGlobalProps() as { readonly prefersReducedMotion?: unknown } | undefined;
+  const reducedMotion = props.reducedMotion ?? globalProps?.prefersReducedMotion === true;
 
   const [fallbackStorage] = useState(memoryStorage);
   const storage = props.storage ?? fallbackStorage;
@@ -205,6 +214,8 @@ export function TourProvider(props: TourProviderProps): ReactNode {
       if (!isCurrent()) return;
 
       if (step.target === undefined) {
+        // A centred step has no hole, so the next step must not take an older one as its last.
+        setSpot(null);
         dispatch({ type: "TARGET.RESOLVED", index });
 
         return;
@@ -218,6 +229,7 @@ export function TourProvider(props: TourProviderProps): ReactNode {
       if (!isCurrent()) return;
 
       if (rect === null) {
+        setSpot(null);
         dispatch({ type: "TARGET.NOT_FOUND", index });
 
         return;
@@ -285,17 +297,33 @@ export function TourProvider(props: TourProviderProps): ReactNode {
       labels,
       keyboard,
       zIndex,
-      // Only the shown step's own rect: while the next step resolves, the last one's hole is gone.
+      // While the next step resolves, the last step's hole stays up, so the dim never drops
+      // between steps; the overlay covers it until the new step's own rect arrives.
       spot:
-        state.value === "active" && !state.centered && spot?.index === state.index
-          ? spot.rect
-          : null,
+        spot === null ||
+        (state.value === "active" && (state.centered || spot.index !== state.index))
+          ? null
+          : spot.rect,
+      spotCurrent: state.value === "active" && spot?.index === state.index,
       run,
       viewport,
       setViewport: onViewport,
       renderTooltip,
+      reducedMotion,
     }),
-    [tour, labels, keyboard, zIndex, state, spot, run, viewport, onViewport, renderTooltip],
+    [
+      tour,
+      labels,
+      keyboard,
+      zIndex,
+      state,
+      spot,
+      run,
+      viewport,
+      onViewport,
+      renderTooltip,
+      reducedMotion,
+    ],
   );
 
   return (

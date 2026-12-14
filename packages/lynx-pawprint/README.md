@@ -104,6 +104,7 @@ this notes screen, runnable on web.
 | `measurer`       | selector query | Finds and measures targets; swap it in tests.                                             |
 | `onStepChange`   |                | `(step, index, tourId)` when a step shows.                                                |
 | `onStatusChange` |                | `(status, tourId)`: `started`, `completed`, `skipped`, `dismissed` or `not-found`.        |
+| `reducedMotion`  | globalProps    | `true` turns the overlay's fades and glides into cuts; see [Motion](#motion).             |
 
 A step's `title` and `body` are text or any ReactLynx node. A step without a `target` shows as
 a centred dialog. `interactive: true` leaves the highlighted element tappable.
@@ -151,6 +152,24 @@ Colours and sizes come from CSS variables, set on `.pawprint-root` or an ancesto
 | `--pawprint-tooltip-bg`   | `#ffffff`                  |
 | `--pawprint-tooltip-fg`   | `#1d2330`                  |
 | `--pawprint-accent`       | `#3d5afe`                  |
+
+### Motion
+
+The overlay fades in when a tour starts and out when it ends. Between steps the dim stays up:
+the hole and the tooltip glide from the last target to the next while it is measured, so the
+screen never flashes. The glides take 240 ms and the fades 160 to 200 ms.
+
+Under reduced motion every change is a cut. Lynx has no reduced-motion query of its own, and
+Lynx for web drops CSS `@media`, so the host says so: pass `reducedMotion`, or leave it unset
+and set `prefersReducedMotion` in the Lynx view's globalProps. On web, read it from
+`matchMedia("(prefers-reduced-motion: reduce)")`, as the example's
+[host page](https://github.com/countertek/lynx-pawprint/tree/main/examples/basic/web/main.ts)
+does; on iOS, from `UIAccessibility.isReduceMotionEnabled`; on Android, from the animator
+duration scale being 0.
+
+Lynx's transitions on iOS and Android cover `left`, `top`, `width`, `height` and `opacity` but
+not border widths, so there the dim frame may move to the next hole at once while the ring
+glides.
 
 ### ♿ Accessibility
 

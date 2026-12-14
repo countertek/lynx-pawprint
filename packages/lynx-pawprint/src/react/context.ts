@@ -10,13 +10,20 @@ export interface OverlayModel {
   readonly labels: TourLabels;
   readonly keyboard: boolean;
   readonly zIndex: number;
-  /** The current target's rect relative to the Lynx view; null for a centred step or before the first measure. */
+  /**
+   * The hole's rect relative to the Lynx view: the current target's, or the last step's while
+   * the next one resolves. Null for a centred step or before the first measure.
+   */
   readonly spot: Rect | null;
+  /** True when `spot` is the shown step's own target, so an interactive step may open the hole. */
+  readonly spotCurrent: boolean;
   /** Counts tour starts, so a replay never reuses sizes measured in an earlier run. */
   readonly run: number;
   readonly setViewport: (viewport: Size & { readonly x: number; readonly y: number }) => void;
   readonly viewport: (Size & { readonly x: number; readonly y: number }) | null;
   readonly renderTooltip: ((props: TooltipRenderProps) => ReactNode) | undefined;
+  /** Every change is a cut: no fades or glides. */
+  readonly reducedMotion: boolean;
 }
 
 export const TourContext: Context<TourApi | null> = createContext<TourApi | null>(null);

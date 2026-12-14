@@ -5,7 +5,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Rect, TourStatus } from "../core/index";
 import { focusAndAnnounce } from "./accessibility";
 import { memoryStorage } from "./storage";
+import { EXIT_MS } from "./TourOverlay";
 import { TourProvider, useTour } from "./TourProvider";
+import type { TourProviderProps } from "./TourProvider";
 import type { Measurer, TourApi, TourDefinition, TourStorage } from "./types";
 
 // Render tests for the approved design's ReactLynx layer, with the measurer swapped for a fake
@@ -75,6 +77,7 @@ function mount(
   tours: readonly TourDefinition[],
   measurer: Measurer,
   storage: TourStorage = memoryStorage(),
+  extra: Partial<TourProviderProps> = {},
 ): Harness {
   let current: TourApi | null = null;
   const statuses: TourStatus[] = [];
@@ -91,6 +94,7 @@ function mount(
       measurer={m}
       storage={s}
       onStatusChange={(status) => statuses.push(status)}
+      {...extra}
     >
       <Probe />
     </TourProvider>
@@ -108,6 +112,13 @@ function mount(
       return current;
     },
   };
+}
+
+/** Waits out an ended tour's fade, after which the overlay is gone. */
+async function afterExit(): Promise<void> {
+  await act(async () => {
+    await new Promise<void>((done) => setTimeout(done, EXIT_MS + 20));
+  });
 }
 
 /** Lets the async measure resolve and the provider re-render. */
@@ -216,6 +227,7 @@ describe("TourProvider and TourOverlay", () => {
     await act(async () => {
       fireEvent.tap(query(harness.container, "#pawprint-next"));
     });
+    await afterExit();
 
     expect(harness.container.querySelector(".pawprint-root")).toBeNull();
     expect(harness.statuses).toEqual(["started", "completed"]);
@@ -321,6 +333,7 @@ describe("TourProvider and TourOverlay", () => {
     });
 
     expect(handled).toBe(true);
+    await afterExit();
     expect(harness.container.querySelector(".pawprint-root")).toBeNull();
     expect(harness.statuses).toEqual(["started", "dismissed"]);
   });
@@ -376,7 +389,10 @@ describe("TourProvider and TourOverlay", () => {
     expect(writes).toEqual(["notes-intro@1=dismissed"]);
   });
 
-  it("draws no spotlight or blockers from the last step while the next one resolves", async () => {
+  // The flash the notes and room board tours showed between steps: the dim dropped and the
+  // tooltip blanked while the next target was measured. The last hole and tooltip now stay up,
+  // and the hole stays covered, since it is not the next step's target.
+  it("keeps the dim, the last hole and the tooltip up while the next step resolves", async () => {
     const measurer = heldMeasurer();
     const harness = mount([NOTES_TOUR], measurer);
 
@@ -387,16 +403,92 @@ describe("TourProvider and TourOverlay", () => {
     await act(async () => measurer.pending[0]?.answer(READINGS["#new-note"] ?? null));
     await settle();
     await layOut(harness.container, ".pawprint-root", VIEWPORT);
-
-    expect(harness.container.querySelector(".pawprint-spotlight")).not.toBeNull();
+    await layOut(harness.container, "#pawprint-tooltip", { width: 320, height: 121 });
 
     await act(async () => harness.tour().next());
     await settle();
 
     expect(harness.tour().state.value).toBe("resolving");
-    expect(harness.container.querySelector(".pawprint-spotlight")).toBeNull();
-    expect(harness.container.querySelector(".pawprint-blocker")).toBeNull();
-    expect(harness.container.querySelector(".pawprint-backdrop-clear")).not.toBeNull();
+    // The next step, #note-2, is interactive, yet the hole stays covered: it is still #new-note's.
+    expect(harness.container.querySelector(".pawprint-hole-cover")).not.toBeNull();
+    expect(harness.container.querySelector(".pawprint-backdrop")).toBeNull();
+    expectBox(query(harness.container, ".pawprint-spotlight"), {
+      left: 326.8125,
+      top: 16,
+      width: 69.1875,
+      height: 34,
+    });
+    const frame = query(harness.container, ".pawprint-frame");
+    const window = frame.ownerDocument.defaultView;
+
+    if (window === null || !(frame instanceof window.HTMLElement))
+      throw new Error("the frame has no inline style to read");
+
+    // Frame borders to the grown hole: 16 - 6 = 10 on top, 839 - 56 = 783 below.
+    expect([frame.style.borderTopWidth, frame.style.borderBottomWidth]).toEqual(["10px", "783px"]);
+    expectBox(query(harness.container, "#pawprint-tooltip"), { left: 82, top: 66, opacity: 1 });
+  });
+
+  it("places the next step's tooltip with its hole before the tooltip lays out again", async () => {
+    const harness = mount([NOTES_TOUR], fakeMeasurer(READINGS));
+
+    await startAndLayOut(harness);
+    await act(async () => harness.tour().next());
+    await settle();
+
+    // No layout of the new tooltip yet: step 1's 320 x 121 stands in. Below #note-2's grown hole
+    // (10, 152, 392 x 79), centred: (10 + 392 / 2) - 160 = 46 and 152 + 79 + 10 = 241.
+    expectBox(query(harness.container, "#pawprint-tooltip"), { left: 46, top: 241, opacity: 1 });
+  });
+
+  it("fades an ended tour out without blocking taps, then removes it", async () => {
+    const harness = mount([NOTES_TOUR], fakeMeasurer(READINGS));
+
+    await startAndLayOut(harness);
+    await act(async () => harness.tour().dismiss());
+
+    const root = query(harness.container, ".pawprint-root");
+
+    expect(root.classList.contains("pawprint-root-leaving")).toBe(true);
+    expect(root.getAttribute("accessibility-exclusive-focus")).not.toBe("true");
+
+    await afterExit();
+
+    expect(harness.container.querySelector(".pawprint-root")).toBeNull();
+  });
+
+  it("drops the overlay's motion under reducedMotion, so an ended tour goes at once", async () => {
+    const harness = mount([NOTES_TOUR], fakeMeasurer(READINGS), memoryStorage(), {
+      reducedMotion: true,
+    });
+
+    await startAndLayOut(harness);
+
+    expect(
+      query(harness.container, ".pawprint-root").classList.contains("pawprint-root-motion"),
+    ).toBe(false);
+
+    await act(async () => harness.tour().dismiss());
+
+    expect(harness.container.querySelector(".pawprint-root")).toBeNull();
+  });
+
+  it("takes reduced motion from the host's globalProps when the prop is left unset", async () => {
+    const before: unknown = Reflect.get(lynx, "__globalProps");
+
+    Reflect.set(lynx, "__globalProps", { prefersReducedMotion: true });
+
+    try {
+      const harness = mount([NOTES_TOUR], fakeMeasurer(READINGS));
+
+      await startAndLayOut(harness);
+
+      expect(
+        query(harness.container, ".pawprint-root").classList.contains("pawprint-root-motion"),
+      ).toBe(false);
+    } finally {
+      Reflect.set(lynx, "__globalProps", before);
+    }
   });
 
   it("treats a measurer that rejects as a missing target and moves on", async () => {

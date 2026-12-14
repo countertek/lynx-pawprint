@@ -21,7 +21,8 @@ pnpm --filter lynx-pawprint-example-basic exec rsbuild preview -c web/rsbuild.co
 ```
 
 Then open the address it prints. `web/` holds the host page, which loads `main.web.bundle`
-into a `<lynx-view>`.
+into a `<lynx-view>` and passes the browser's reduced-motion setting to the tour as
+`prefersReducedMotion` in globalProps.
 
 ### iOS and Android
 
@@ -67,7 +68,9 @@ The first run unpacks the Lynxtron runtime that `pnpm install` fetched for your 
 
 `e2e/notes-tour.spec.ts` drives the web build in Chromium at a phone-sized viewport. For each
 step it checks that the spotlight's hole has the target's position and size, and it checks the
-interactive step, the flip, the keys and a window resize.
+interactive step, the flip, the keys and a window resize. It records a step change frame by
+frame: the dim and the tooltip stay up on every frame and the hole glides, or, under reduced
+motion, moves in one cut.
 
 ```sh
 pnpm --filter lynx-pawprint-example-basic exec playwright install chromium   # once
