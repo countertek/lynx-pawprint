@@ -1,4 +1,4 @@
-import { useContext, useEffect, useState } from "@lynx-js/react";
+import { useContext, useEffect, useRef, useState } from "@lynx-js/react";
 import type { ReactNode } from "@lynx-js/react";
 
 import { parsePlacement, place } from "../core/index.js";
@@ -23,6 +23,12 @@ const TOOLTIP_MAX_WIDTH = 320;
 const ARROW_HALF = 6;
 
 const TITLE_ID = "pawprint-title";
+
+/**
+ * How long an ended tour stays mounted while it fades out. The stylesheet's leave transition
+ * must end inside it, or the last frames of the fade are cut off.
+ */
+export const EXIT_MS = 200;
 
 export const TOOLTIP_ID = "pawprint-tooltip";
 
@@ -161,20 +167,66 @@ function DefaultTooltip({
 function swallow(): void {}
 
 /**
+ * The overlay's root, for a running tour and for an ended one fading out. Both go through this
+ * one JSX tree: ReactLynx builds a separate element for each JSX literal, and a new root would
+ * restart the enter animation instead of fading the shown one out.
+ */
+function overlayRoot(props: {
+  readonly className: string;
+  readonly zIndex: number;
+  readonly parts: ReactNode;
+  readonly live?: {
+    readonly onLayout: (event: LayoutEvent) => void;
+    readonly onPadding: (event: LayoutEvent) => void;
+    readonly onKey: ((event: KeyEvent) => void) | undefined;
+  };
+}): ReactNode {
+  const { live } = props;
+
+  return (
+    <view
+      className={props.className}
+      style={{ zIndex: String(props.zIndex) }}
+      accessibility-exclusive-focus={live !== undefined}
+      bindlayoutchange={live?.onLayout}
+      global-bindkeydown={live?.onKey}
+    >
+      <view className="pawprint-padding-probe" bindlayoutchange={live?.onPadding} />
+      {props.parts}
+    </view>
+  );
+}
+
+/**
  * Draws the running tour: a dim layer with a hole over the target, four views that catch taps
  * outside the hole, and the tooltip with its arrow. TourProvider renders it.
  */
 export function TourOverlay(): ReactNode {
   const model = useContext(OverlayContext);
-  const [tooltip, setTooltip] = useState<{ readonly key: string; readonly size: Size } | null>(
-    null,
-  );
+  const [tooltip, setTooltip] = useState<{
+    readonly key: string;
+    readonly run: number;
+    readonly size: Size;
+  } | null>(null);
   const [padding, setPadding] = useState(DEFAULT_SPOT_PADDING);
+  // The tooltip's last placement in this run, so it stays where it was while the next step
+  // resolves instead of blanking, and glides from there once the new step is placed.
+  const lastPlacement = useRef<{
+    readonly run: number;
+    readonly placement: TooltipPlacement;
+  } | null>(null);
+  // The last running overlay's parts, drawn once more while an ended tour fades out.
+  const lastParts = useRef<ReactNode>(null);
+  const [, setFaded] = useState(0);
 
   const tour = model?.tour;
   const state = tour?.state;
-  const placementKey = state === undefined ? "" : `${model?.run}:${tour?.tourId}:${state.index}`;
+  const run = model?.run ?? 0;
+  const placementKey = state === undefined ? "" : `${run}:${tour?.tourId}:${state.index}`;
   const active = state?.value === "active";
+  const ended = state === undefined || state.value === "inactive";
+  const still = model?.reducedMotion ?? true;
+  const leaving = ended && lastParts.current !== null && !still;
 
   useEffect(() => {
     if (!active || tour === undefined) return;
@@ -187,8 +239,31 @@ export function TourOverlay(): ReactNode {
     );
   }, [active, placementKey]);
 
-  if (model === null || tour === undefined || state === undefined || state.value === "inactive")
-    return null;
+  useEffect(() => {
+    if (!leaving) return;
+
+    const timer = setTimeout(() => {
+      lastParts.current = null;
+      setFaded((n) => n + 1);
+    }, EXIT_MS);
+
+    return () => clearTimeout(timer);
+  }, [leaving]);
+
+  if (model === null || tour === undefined || state === undefined || state.value === "inactive") {
+    if (!leaving) {
+      lastParts.current = null;
+
+      return null;
+    }
+
+    // Nothing in the fading copy takes taps, keys or accessibility focus: the app is live again.
+    return overlayRoot({
+      className: "pawprint-root pawprint-root-motion pawprint-root-leaving",
+      zIndex: model?.zIndex ?? 0,
+      parts: lastParts.current,
+    });
+  }
 
   const { viewport, labels, keyboard, zIndex, renderTooltip } = model;
   const step = tour.step;
@@ -220,8 +295,10 @@ export function TourOverlay(): ReactNode {
       ? null
       : { ...model.spot, x: model.spot.x - viewport.x, y: model.spot.y - viewport.y };
 
-  const onSpotLayout = (event: LayoutEvent): void => {
-    if (model.spot !== null) setPadding((event.detail.width - model.spot.width) / 2);
+  // The probe is an empty box with the spot padding on each side, so its width is twice the
+  // padding. The spotlight itself cannot say: its size glides between steps.
+  const onPaddingLayout = (event: LayoutEvent): void => {
+    setPadding(event.detail.width / 2);
   };
 
   const tooltipWidth =
@@ -229,18 +306,27 @@ export function TourOverlay(): ReactNode {
       ? TOOLTIP_MAX_WIDTH
       : Math.min(TOOLTIP_MAX_WIDTH, viewport.width - 2 * TOOLTIP_MARGIN);
 
-  const tooltipSize = tooltip !== null && tooltip.key === placementKey ? tooltip.size : null;
+  // Until this step's tooltip lays out, the last step's size in this run stands in for it, so
+  // the tooltip is placed in the same frame as the hole rather than vanishing for one.
+  const tooltipSize = tooltip !== null && tooltip.run === run ? tooltip.size : null;
 
-  const placement =
+  const fresh =
     !active || viewport === null || tooltipSize === null || step === null
       ? null
-      : spot === null
+      : model.spot === null
         ? place({ x: 0, y: 0, width: 0, height: 0 }, tooltipSize, viewport, { side: "center" })
-        : place(grow(spot, padding), tooltipSize, viewport, {
-            ...parsePlacement(step.placement ?? "bottom"),
-            gap: TOOLTIP_GAP,
-            margin: TOOLTIP_MARGIN,
-          });
+        : spot === null
+          ? null
+          : place(grow(spot, padding), tooltipSize, viewport, {
+              ...parsePlacement(step.placement ?? "bottom"),
+              gap: TOOLTIP_GAP,
+              margin: TOOLTIP_MARGIN,
+            });
+
+  const previous = lastPlacement.current?.run === run ? lastPlacement.current.placement : null;
+  const placement = fresh ?? previous;
+
+  if (fresh !== null) lastPlacement.current = { run, placement: fresh };
 
   const arrow = placement === null ? null : arrowStyle(placement);
 
@@ -253,7 +339,7 @@ export function TourOverlay(): ReactNode {
       current.size.width === width &&
       current.size.height === height
         ? current
-        : { key: placementKey, size: { width, height } },
+        : { key: placementKey, run, size: { width, height } },
     );
   };
 
@@ -283,17 +369,15 @@ export function TourOverlay(): ReactNode {
           titleId: TITLE_ID,
         });
 
-  return (
-    <view
-      className="pawprint-root"
-      style={{ zIndex: String(zIndex) }}
-      accessibility-exclusive-focus={true}
-      bindlayoutchange={onRootLayout}
-      global-bindkeydown={keyboard ? onKey : undefined}
-    >
+  const parts = (
+    <>
       {spot === null ? (
         <view
-          className={active ? "pawprint-backdrop" : "pawprint-backdrop pawprint-backdrop-clear"}
+          className={
+            active && model.spot === null
+              ? "pawprint-backdrop"
+              : "pawprint-backdrop pawprint-backdrop-clear"
+          }
           catchtap={swallow}
         />
       ) : (
@@ -317,7 +401,6 @@ export function TourOverlay(): ReactNode {
               width: `${spot.width}px`,
               height: `${spot.height}px`,
             }}
-            bindlayoutchange={onSpotLayout}
           >
             <view className="pawprint-spotlight-shape" />
           </view>
@@ -351,7 +434,7 @@ export function TourOverlay(): ReactNode {
             }}
             catchtap={swallow}
           />
-          {active && step?.interactive === true ? null : (
+          {model.spotCurrent && step?.interactive === true ? null : (
             <view
               className="pawprint-blocker pawprint-hole-cover"
               style={{
@@ -365,10 +448,12 @@ export function TourOverlay(): ReactNode {
           )}
         </>
       )}
-      {active && step !== null ? (
+      {step === null ? null : (
         <view
           id={TOOLTIP_ID}
-          className="pawprint-tooltip"
+          className={
+            previous === null ? "pawprint-tooltip" : "pawprint-tooltip pawprint-tooltip-placed"
+          }
           style={{
             width: `${tooltipWidth}px`,
             left: `${placement?.x ?? 0}px`,
@@ -383,7 +468,20 @@ export function TourOverlay(): ReactNode {
           {arrow === null ? null : <view className="pawprint-arrow" style={arrow} />}
           {content}
         </view>
-      ) : null}
-    </view>
+      )}
+    </>
   );
+
+  lastParts.current = parts;
+
+  return overlayRoot({
+    className: still ? "pawprint-root" : "pawprint-root pawprint-root-motion",
+    zIndex,
+    parts,
+    live: {
+      onLayout: onRootLayout,
+      onPadding: onPaddingLayout,
+      onKey: keyboard ? onKey : undefined,
+    },
+  });
 }

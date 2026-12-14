@@ -57,6 +57,67 @@ async function expectSpotlightOn(page: Page, target: string, title: string): Pro
   await expect.poll(() => spotlightGap(page, target)).toBeLessThan(0.5);
 }
 
+declare global {
+  interface Window {
+    pawprintSamples?: Sample[];
+    pawprintStopRecording?: boolean;
+  }
+}
+
+interface Sample {
+  /** The dim frame's top border, or null on a frame with no dim frame. */
+  readonly dim: number | null;
+  readonly tooltipOpacity: number | null;
+  readonly spotlightLeft: number | null;
+}
+
+/** Starts recording the overlay on every animation frame; the returned function stops and reads it. */
+async function recordFrames(page: Page): Promise<() => Promise<Sample[]>> {
+  await page.evaluate(() => {
+    const deep = (root: ParentNode, selector: string): Element | null => {
+      const hit = root.querySelector(selector);
+
+      if (hit !== null) return hit;
+
+      for (const element of root.querySelectorAll("*")) {
+        const found = element.shadowRoot === null ? null : deep(element.shadowRoot, selector);
+
+        if (found !== null) return found;
+      }
+
+      return null;
+    };
+    const read = (selector: string, property: string): number | null => {
+      const element = deep(document, selector);
+
+      return element === null
+        ? null
+        : Number.parseFloat(getComputedStyle(element).getPropertyValue(property));
+    };
+    const samples: Sample[] = [];
+    const tick = (): void => {
+      samples.push({
+        dim: read(".pawprint-frame", "border-top-width"),
+        tooltipOpacity: read("#pawprint-tooltip", "opacity"),
+        spotlightLeft: read(".pawprint-spotlight", "left"),
+      });
+
+      if (window.pawprintStopRecording !== true) requestAnimationFrame(tick);
+    };
+
+    window.pawprintSamples = samples;
+    window.pawprintStopRecording = false;
+    requestAnimationFrame(tick);
+  });
+
+  return () =>
+    page.evaluate(() => {
+      window.pawprintStopRecording = true;
+
+      return window.pawprintSamples ?? [];
+    });
+}
+
 test.beforeEach(async ({ page }) => {
   await page.goto("/");
 });
@@ -126,6 +187,66 @@ test("Skip ends the tour and ? replays it", async ({ page }) => {
 
   await page.locator("#replay-tour").click();
   await expectSpotlightOn(page, "#new-note", "Write a note");
+});
+
+// The flash between steps: the tooltip blanked for a frame or more while the next step was
+// measured. Every frame of a step change must keep the dim and a fully opaque tooltip, and the
+// hole glides to the next target instead of jumping.
+test("a step change keeps the dim and the tooltip on every frame, and the hole glides", async ({
+  page,
+}) => {
+  await expectSpotlightOn(page, "#new-note", "Write a note");
+
+  const from = (await box(page.locator("#new-note"))).x;
+  const stop = await recordFrames(page);
+
+  await page.locator("#pawprint-next").click();
+  await expectSpotlightOn(page, "#note-2", "Open a note");
+
+  const to = (await box(page.locator("#note-2"))).x;
+  const samples = await stop();
+
+  expect(samples.filter((sample) => sample.dim === null || sample.dim <= 0)).toEqual([]);
+  expect(samples.filter((sample) => sample.tooltipOpacity !== 1)).toEqual([]);
+  expect(
+    samples.some(
+      (sample) =>
+        sample.spotlightLeft !== null &&
+        sample.spotlightLeft < from - 1 &&
+        sample.spotlightLeft > to + 1,
+    ),
+  ).toBe(true);
+});
+
+test.describe("with reduced motion", () => {
+  test.use({ reducedMotion: "reduce" });
+
+  test("the hole moves in one cut and an ended tour goes at once", async ({ page }) => {
+    await expectSpotlightOn(page, "#new-note", "Write a note");
+    await expect(page.locator(".pawprint-root")).not.toHaveClass(/pawprint-root-motion/);
+
+    const from = (await box(page.locator("#new-note"))).x;
+    const stop = await recordFrames(page);
+
+    await page.locator("#pawprint-next").click();
+    await expectSpotlightOn(page, "#note-2", "Open a note");
+
+    const to = (await box(page.locator("#note-2"))).x;
+    const samples = await stop();
+
+    expect(samples.some((sample) => sample.spotlightLeft === to)).toBe(true);
+    expect(
+      samples.filter(
+        (sample) =>
+          sample.spotlightLeft !== null &&
+          sample.spotlightLeft < from - 1 &&
+          sample.spotlightLeft > to + 1,
+      ),
+    ).toEqual([]);
+
+    await page.keyboard.press("Escape");
+    await expect(page.locator(".pawprint-root")).toHaveCount(0, { timeout: 100 });
+  });
 });
 
 test("the spotlight follows its target when the window is resized", async ({ page }) => {
