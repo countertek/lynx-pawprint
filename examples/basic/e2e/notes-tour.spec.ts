@@ -69,6 +69,7 @@ interface Sample {
   readonly dim: number | null;
   readonly tooltipOpacity: number | null;
   readonly spotlightLeft: number | null;
+  readonly title: string | null;
 }
 
 /** Starts recording the overlay on every animation frame; the returned function stops and reads it. */
@@ -100,6 +101,7 @@ async function recordFrames(page: Page): Promise<() => Promise<Sample[]>> {
         dim: read(".pawprint-frame", "border-top-width"),
         tooltipOpacity: read("#pawprint-tooltip", "opacity"),
         spotlightLeft: read(".pawprint-spotlight", "left"),
+        title: deep(document, ".pawprint-title")?.textContent ?? null,
       });
 
       if (window.pawprintStopRecording !== true) requestAnimationFrame(tick);
@@ -216,6 +218,28 @@ test("a step change keeps the dim and the tooltip on every frame, and the hole g
         sample.spotlightLeft > to + 1,
     ),
   ).toBe(true);
+});
+
+test("a missing last step ends the tour without ever drawing its tooltip", async ({ page }) => {
+  await expectSpotlightOn(page, "#new-note", "Write a note");
+  await page.locator("#pawprint-next").click();
+  await expectSpotlightOn(page, "#note-2", "Open a note");
+
+  // Renaming the element takes it away from the tour's selector query, as a target that a
+  // narrow layout leaves out would be.
+  await page
+    .locator("#tab-settings")
+    .evaluate((element) => element.setAttribute("id", "tab-settings-gone"));
+
+  const stop = await recordFrames(page);
+
+  await page.locator("#pawprint-next").click();
+  await expect(page.locator("#pawprint-tooltip")).toHaveCount(0);
+
+  const titles = (await stop()).map((sample) => sample.title);
+
+  expect(titles).toContain("Open a note");
+  expect(titles.filter((title) => title === "Settings live here")).toEqual([]);
 });
 
 test.describe("with reduced motion", () => {

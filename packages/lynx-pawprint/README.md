@@ -157,7 +157,9 @@ Colours and sizes come from CSS variables, set on `.pawprint-root` or an ancesto
 
 The overlay fades in when a tour starts and out when it ends. Between steps the dim stays up:
 the hole and the tooltip glide from the last target to the next while it is measured, so the
-screen never flashes. The glides take 240 ms and the fades 160 to 200 ms.
+screen never flashes. The tooltip keeps the shown step's title, body and progress until the next
+target is found, so a step skipped for a missing target never shows, and a tour whose last step
+is missing fades out from the step it was on. The glides take 240 ms and the fades 160 to 200 ms.
 
 Under reduced motion every change is a cut. Lynx has no reduced-motion query of its own, and
 Lynx for web drops CSS `@media`, so the host says so: pass `reducedMotion`, or leave it unset

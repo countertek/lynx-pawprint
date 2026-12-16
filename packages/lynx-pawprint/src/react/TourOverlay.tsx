@@ -215,6 +215,12 @@ export function TourOverlay(): ReactNode {
     readonly run: number;
     readonly placement: TooltipPlacement;
   } | null>(null);
+  // The last shown step's tooltip content in this run. A resolving step may turn out missing
+  // and be skipped, so its title, body and progress never draw until its target resolves.
+  const lastContent = useRef<{
+    readonly run: number;
+    readonly props: TooltipRenderProps;
+  } | null>(null);
   // The last running overlay's parts, drawn once more while an ended tour fades out.
   const lastParts = useRef<ReactNode>(null);
   const [, setFaded] = useState(0);
@@ -357,10 +363,12 @@ export function TourOverlay(): ReactNode {
           right: Math.max(0, viewport.width - hole.x - hole.width),
         };
 
-  const content =
-    step === null
+  const held = !active && lastContent.current?.run === run ? lastContent.current.props : null;
+  const contentProps: TooltipRenderProps | null =
+    held ??
+    (step === null
       ? null
-      : (renderTooltip ?? DefaultTooltip)({
+      : {
           tour,
           step,
           index: state.index,
@@ -368,6 +376,10 @@ export function TourOverlay(): ReactNode {
           labels,
           titleId: TITLE_ID,
         });
+
+  if (active && contentProps !== null) lastContent.current = { run, props: contentProps };
+
+  const content = contentProps === null ? null : (renderTooltip ?? DefaultTooltip)(contentProps);
 
   const parts = (
     <>
@@ -448,7 +460,7 @@ export function TourOverlay(): ReactNode {
           )}
         </>
       )}
-      {step === null ? null : (
+      {contentProps === null ? null : (
         <view
           id={TOOLTIP_ID}
           className={
