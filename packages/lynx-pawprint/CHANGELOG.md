@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.0](https://github.com/countertek/lynx-pawprint/compare/v0.1.1...v0.2.0) (2026-12-14)
+
+
+### Features
+
+* **overlay:** keep the tour overlay steady between steps and animate its changes ([b33e042](https://github.com/countertek/lynx-pawprint/commit/b33e0428b5f40b3b50f0715243cc89f458106bf6))
+
 ## [0.1.1](https://github.com/countertek/lynx-pawprint/compare/v0.1.0...v0.1.1) (2026-12-12)
 
 
