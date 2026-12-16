@@ -429,6 +429,80 @@ describe("TourProvider and TourOverlay", () => {
     expectBox(query(harness.container, "#pawprint-tooltip"), { left: 82, top: 66, opacity: 1 });
   });
 
+  // A resolving step may be missing and skipped, so the tooltip keeps the shown step's words
+  // until the next target resolves; a skipped step's title and progress never draw.
+  it("keeps the shown step's content in the tooltip while the next step resolves", async () => {
+    const measurer = heldMeasurer();
+    const harness = mount([NOTES_TOUR], measurer);
+    const text = (): string => query(harness.container, "#pawprint-tooltip").textContent ?? "";
+
+    await act(async () => {
+      harness.tour().start("notes-intro");
+    });
+    await settle();
+    await act(async () => measurer.pending[0]?.answer(READINGS["#new-note"] ?? null));
+    await settle();
+    await layOut(harness.container, ".pawprint-root", VIEWPORT);
+    await layOut(harness.container, "#pawprint-tooltip", { width: 320, height: 121 });
+
+    expect(text()).toContain("Write a note");
+    expect(text()).toContain("1 of 3");
+
+    await act(async () => harness.tour().next());
+    await settle();
+
+    expect(harness.tour().state.value).toBe("resolving");
+    expect(text()).toContain("Write a note");
+    expect(text()).toContain("1 of 3");
+    expect(text()).not.toContain("Open a note");
+
+    // #note-2 is missing: the tour moves on to the last step, still showing step 1.
+    await act(async () => measurer.pending[1]?.answer(null));
+    await settle();
+
+    expect(harness.tour().state.index).toBe(2);
+    expect(harness.tour().state.value).toBe("resolving");
+    expect(text()).toContain("Write a note");
+    expect(text()).not.toContain("Open a note");
+    expect(text()).not.toContain("Settings live here");
+
+    await act(async () => measurer.pending[2]?.answer(READINGS["#tab-settings"] ?? null));
+    await settle();
+
+    expect(text()).toContain("Settings live here");
+    expect(text()).toContain("3 of 3");
+    expect(text()).not.toContain("Write a note");
+  });
+
+  it("fades out from the shown step when the last step's target is missing", async () => {
+    const measurer = heldMeasurer();
+    const harness = mount([NOTES_TOUR], measurer);
+
+    await act(async () => {
+      harness.tour().start("notes-intro", 1);
+    });
+    await settle();
+    await act(async () => measurer.pending[0]?.answer(READINGS["#note-2"] ?? null));
+    await settle();
+    await layOut(harness.container, ".pawprint-root", VIEWPORT);
+    await layOut(harness.container, "#pawprint-tooltip", { width: 320, height: 121 });
+
+    await act(async () => harness.tour().next());
+    await settle();
+    await act(async () => measurer.pending[1]?.answer(null));
+    await settle();
+
+    expect(harness.statuses).toContain("completed");
+    const leaving = query(harness.container, ".pawprint-root-leaving");
+
+    expect(leaving.textContent).toContain("Open a note");
+    expect(leaving.textContent).toContain("2 of 3");
+    expect(leaving.textContent).not.toContain("Settings live here");
+    expect(leaving.querySelector("#pawprint-next")?.textContent).toBe("Next");
+
+    await afterExit();
+  });
+
   it("places the next step's tooltip with its hole before the tooltip lays out again", async () => {
     const harness = mount([NOTES_TOUR], fakeMeasurer(READINGS));
 
