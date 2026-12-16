@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.1](https://github.com/countertek/lynx-pawprint/compare/v0.2.0...v0.2.1) (2026-12-16)
+
+
+### Bug Fixes
+
+* **overlay:** keep the shown step's tooltip content while the next target resolves ([9564b44](https://github.com/countertek/lynx-pawprint/commit/9564b44d4905bf0d8c1eadc392b1abc6fa966a62))
+
 ## [0.2.0](https://github.com/countertek/lynx-pawprint/compare/v0.1.1...v0.2.0) (2026-12-14)
 
 
