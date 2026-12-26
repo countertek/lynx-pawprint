@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.0](https://github.com/countertek/lynx-pawprint/compare/v0.2.1...v0.3.0) (2026-12-26)
+
+
+### Features
+
+* **tour:** count only reachable steps in tour progress ([03a4d3c](https://github.com/countertek/lynx-pawprint/commit/03a4d3c6a3e4b8b3c4c7281dc8d30eed587507bd))
+
 ## [0.2.1](https://github.com/countertek/lynx-pawprint/compare/v0.2.0...v0.2.1) (2026-12-16)
 
 
