@@ -30,6 +30,17 @@ export interface TourState<Content = unknown> {
   /** True while the active step shows as a centred dialog: it has no target, or its target is missing under `center`. */
   readonly centered: boolean;
   readonly onTargetMissing: OnTargetMissing;
+  /** Indices of steps known to be skipped under `onTargetMissing: "skip"`, sorted ascending. */
+  readonly skipped: readonly number[];
+}
+
+export interface TourProgress {
+  /** 0-based position of the current step among the steps the tour can show. */
+  readonly index: number;
+  /** 1-based step number for display (`index + 1`), or 0 when no step can show. */
+  readonly current: number;
+  /** Number of steps the tour can show (`steps.length` minus skipped steps). */
+  readonly total: number;
 }
 
 export type TourEvent<Content = unknown> =
@@ -41,7 +52,12 @@ export type TourEvent<Content = unknown> =
   | { readonly type: "DISMISS" }
   | { readonly type: "STEPS.SET"; readonly steps: readonly TourStep<Content>[] }
   | { readonly type: "TARGET.RESOLVED"; readonly index: number }
-  | { readonly type: "TARGET.NOT_FOUND"; readonly index: number };
+  | { readonly type: "TARGET.NOT_FOUND"; readonly index: number }
+  | {
+      readonly type: "TARGETS.PROBED";
+      readonly missing: readonly number[];
+      readonly present?: readonly number[];
+    };
 
 export const BEFORE_SHOW_TIMEOUT_MS = 3000;
 
@@ -57,15 +73,53 @@ export function initialTourState<Content>(
     direction: 1,
     centered: false,
     onTargetMissing,
+    skipped: [],
   };
 }
 
+function addSkipped(skipped: readonly number[], index: number): readonly number[] {
+  if (skipped.includes(index)) return skipped;
+
+  return [...skipped, index].sort((a, b) => a - b);
+}
+
+function removeSkipped(skipped: readonly number[], index: number): readonly number[] {
+  if (!skipped.includes(index)) return skipped;
+
+  return skipped.filter((candidate) => candidate !== index);
+}
+
+function nextReachable(state: TourState, from: number, direction: 1 | -1): number | null {
+  for (let i = from + direction; i >= 0 && i < state.steps.length; i += direction) {
+    if (!state.skipped.includes(i)) return i;
+  }
+
+  return null;
+}
+
 export function isFirstStep(state: TourState): boolean {
-  return state.index === 0;
+  return nextReachable(state, state.index, -1) === null;
 }
 
 export function isLastStep(state: TourState): boolean {
-  return state.index === state.steps.length - 1;
+  return hasStep(state, state.index) && nextReachable(state, state.index, 1) === null;
+}
+
+/** Position and total among the steps the tour can show, excluding skipped steps. */
+export function tourProgress(state: TourState): TourProgress {
+  const total = Math.max(0, state.steps.length - state.skipped.length);
+
+  if (total === 0) return { index: 0, current: 0, total: 0 };
+
+  let skippedBefore = 0;
+
+  for (const skippedIndex of state.skipped) {
+    if (skippedIndex < state.index) skippedBefore += 1;
+  }
+
+  const index = Math.min(Math.max(0, state.index - skippedBefore), total - 1);
+
+  return { index, current: index + 1, total };
 }
 
 function isRunning(state: TourState): boolean {
@@ -89,14 +143,48 @@ function end<Content>(state: TourState<Content>, status: TourStatus): TourState<
 }
 
 function skipMissing<Content>(state: TourState<Content>): TourState<Content> {
-  const next = state.index + state.direction;
+  const marked: TourState<Content> = { ...state, skipped: addSkipped(state.skipped, state.index) };
+  const next = nextReachable(marked, marked.index, marked.direction);
 
-  if (hasStep(state, next)) return resolve(state, next, state.direction);
+  if (next !== null) return resolve(marked, next, marked.direction);
 
-  if (state.direction === -1 && hasStep(state, state.index + 1))
-    return resolve(state, state.index + 1, 1);
+  if (marked.direction === -1) {
+    const forward = nextReachable(marked, marked.index, 1);
 
-  return end(state, "completed");
+    if (forward !== null) return resolve(marked, forward, 1);
+  }
+
+  return end(marked, "completed");
+}
+
+function applyProbed<Content>(
+  state: TourState<Content>,
+  missing: readonly number[],
+  present?: readonly number[],
+): TourState<Content> {
+  if (!isRunning(state) || state.onTargetMissing !== "skip") return state;
+
+  const next = new Set(state.skipped);
+
+  if (present !== undefined) {
+    for (const index of present) next.delete(index);
+  }
+
+  for (const index of missing) {
+    // Never mark the step already on screen as skipped while it stays active.
+    if (hasStep(state, index) && !(state.value === "active" && index === state.index))
+      next.add(index);
+  }
+
+  const skipped = [...next].sort((a, b) => a - b);
+
+  if (
+    skipped.length === state.skipped.length &&
+    skipped.every((value, i) => value === state.skipped[i])
+  )
+    return state;
+
+  return { ...state, skipped };
 }
 
 /**
@@ -114,19 +202,25 @@ export function tourReducer<Content>(
 
       if (!hasStep(state, index)) return state;
 
-      return { ...resolve(state, index, 1), status: "started" };
+      return { ...resolve(state, index, 1), skipped: [], status: "started" };
     }
     case "STEP.NEXT": {
       if (!isRunning(state)) return state;
 
-      if (isLastStep(state)) return end(state, "completed");
+      const next = nextReachable(state, state.index, 1);
 
-      return resolve(state, state.index + 1, 1);
+      if (next === null) return end(state, "completed");
+
+      return resolve(state, next, 1);
     }
     case "STEP.PREV": {
-      if (!isRunning(state) || isFirstStep(state)) return state;
+      if (!isRunning(state)) return state;
 
-      return resolve(state, state.index - 1, -1);
+      const prev = nextReachable(state, state.index, -1);
+
+      if (prev === null) return state;
+
+      return resolve(state, prev, -1);
     }
     case "STEP.SET": {
       if (!isRunning(state) || !hasStep(state, event.index)) return state;
@@ -144,7 +238,7 @@ export function tourReducer<Content>(
       return end(state, isLastStep(state) ? "completed" : "dismissed");
     }
     case "STEPS.SET": {
-      const next = { ...state, steps: event.steps };
+      const next = { ...state, steps: event.steps, skipped: [] };
 
       if (!isRunning(state)) return next;
 
@@ -159,6 +253,7 @@ export function tourReducer<Content>(
         ...state,
         value: "active",
         centered: state.steps[state.index]?.target === undefined,
+        skipped: removeSkipped(state.skipped, state.index),
       };
     }
     case "TARGET.NOT_FOUND": {
@@ -173,6 +268,8 @@ export function tourReducer<Content>(
           return skipMissing(state);
       }
     }
+    case "TARGETS.PROBED":
+      return applyProbed(state, event.missing, event.present);
   }
 }
 

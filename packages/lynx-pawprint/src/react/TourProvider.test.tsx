@@ -53,14 +53,29 @@ function fakeMeasurer(readings: Readonly<Record<string, Rect>>): Measurer & { ca
 
 /** A measurer whose answers the test hands out one at a time, in any order. */
 function heldMeasurer(): Measurer & {
-  readonly pending: { readonly target: string; readonly answer: (rect: Rect | null) => void }[];
+  readonly pending: {
+    readonly target: string;
+    readonly scroll: boolean;
+    readonly answer: (rect: Rect | null) => void;
+  }[];
+  /** Answers every pending non-scroll probe call from `readings`. */
+  readonly answerProbes: (readings: Readonly<Record<string, Rect>>) => void;
 } {
-  const pending: { target: string; answer: (rect: Rect | null) => void }[] = [];
+  const pending: {
+    target: string;
+    scroll: boolean;
+    answer: (rect: Rect | null) => void;
+  }[] = [];
 
   return {
     pending,
-    measure(target) {
-      return new Promise((resolve) => pending.push({ target, answer: resolve }));
+    measure(target, { scroll }) {
+      return new Promise((resolve) => pending.push({ target, scroll, answer: resolve }));
+    },
+    answerProbes(readings) {
+      for (const call of pending) {
+        if (!call.scroll) call.answer(readings[call.target] ?? null);
+      }
     },
   };
 }
@@ -121,11 +136,10 @@ async function afterExit(): Promise<void> {
   });
 }
 
-/** Lets the async measure resolve and the provider re-render. */
+/** Lets async probes and measures resolve and the provider re-render. */
 async function settle(): Promise<void> {
   await act(async () => {
-    await Promise.resolve();
-    await Promise.resolve();
+    for (let i = 0; i < 4; i += 1) await Promise.resolve();
   });
 }
 
@@ -200,7 +214,7 @@ describe("TourProvider and TourOverlay", () => {
     expectBox(tooltip, { left: 82, top: 66, opacity: 1 });
     expect(tooltip.getAttribute("data-side")).toBe("bottom");
     expect(query(harness.container, ".pawprint-progress").textContent).toBe("1 of 3");
-    expect(measurer.calls).toEqual(["#new-note scroll"]);
+    expect(measurer.calls).toEqual(["#new-note scroll", "#note-2", "#tab-settings"]);
     expect(focusAndAnnounce).toHaveBeenCalledWith("pawprint-tooltip", "Write a note. 1 of 3");
   });
 
@@ -264,7 +278,7 @@ describe("TourProvider and TourOverlay", () => {
     expect(harness.container.querySelector(".pawprint-hole-cover")).toBeNull();
   });
 
-  it("skips a step whose target is missing under the default rule", async () => {
+  it("skips a step whose target is missing under the default rule and counts only reachable steps", async () => {
     const { "#new-note": _missing, ...rest } = READINGS;
     const harness = mount([NOTES_TOUR], fakeMeasurer(rest));
 
@@ -275,7 +289,8 @@ describe("TourProvider and TourOverlay", () => {
     await settle();
 
     expect(harness.tour().step?.id).toBe("note-2");
-    expect(harness.tour().progressText).toBe("2 of 3");
+    expect(harness.tour().progressText).toBe("1 of 2");
+    expect(harness.container.querySelector("#pawprint-back")).toBeNull();
   });
 
   it("shows a step without a target as a centred dialog over a full backdrop", async () => {
@@ -349,7 +364,14 @@ describe("TourProvider and TourOverlay", () => {
     await settle();
 
     expectBox(query(harness.container, ".pawprint-spotlight"), { left: 300, top: 20 });
-    expect(measurer.calls).toEqual(["#new-note scroll", "#new-note"]);
+    expect(measurer.calls).toEqual([
+      "#new-note scroll",
+      "#note-2",
+      "#tab-settings",
+      "#new-note",
+      "#note-2",
+      "#tab-settings",
+    ]);
   });
 
   // The cases below are the review findings on this layer, each a bug the provider must not have.
@@ -379,7 +401,11 @@ describe("TourProvider and TourOverlay", () => {
     await act(async () => harness.rerenderWith(inlineMeasurer(), inlineStorage()));
     await settle();
 
-    expect(measurer.pending.map((call) => call.target)).toEqual(["#new-note"]);
+    expect(measurer.pending.map((call) => call.target)).toEqual([
+      "#new-note",
+      "#note-2",
+      "#tab-settings",
+    ]);
 
     await act(async () => harness.tour().dismiss());
     await act(async () => harness.rerenderWith(inlineMeasurer(), inlineStorage()));
@@ -400,7 +426,10 @@ describe("TourProvider and TourOverlay", () => {
       harness.tour().start("notes-intro");
     });
     await settle();
-    await act(async () => measurer.pending[0]?.answer(READINGS["#new-note"] ?? null));
+    await act(async () => {
+      measurer.pending[0]?.answer(READINGS["#new-note"] ?? null);
+      measurer.answerProbes(READINGS);
+    });
     await settle();
     await layOut(harness.container, ".pawprint-root", VIEWPORT);
     await layOut(harness.container, "#pawprint-tooltip", { width: 320, height: 121 });
@@ -440,7 +469,10 @@ describe("TourProvider and TourOverlay", () => {
       harness.tour().start("notes-intro");
     });
     await settle();
-    await act(async () => measurer.pending[0]?.answer(READINGS["#new-note"] ?? null));
+    await act(async () => {
+      measurer.pending[0]?.answer(READINGS["#new-note"] ?? null);
+      measurer.answerProbes(READINGS);
+    });
     await settle();
     await layOut(harness.container, ".pawprint-root", VIEWPORT);
     await layOut(harness.container, "#pawprint-tooltip", { width: 320, height: 121 });
@@ -456,8 +488,8 @@ describe("TourProvider and TourOverlay", () => {
     expect(text()).toContain("1 of 3");
     expect(text()).not.toContain("Open a note");
 
-    // #note-2 is missing: the tour moves on to the last step, still showing step 1.
-    await act(async () => measurer.pending[1]?.answer(null));
+    // #note-2 disappears before it is entered: the tour moves on to the last step, still showing step 1.
+    await act(async () => measurer.pending.at(-1)?.answer(null));
     await settle();
 
     expect(harness.tour().state.index).toBe(2);
@@ -466,11 +498,11 @@ describe("TourProvider and TourOverlay", () => {
     expect(text()).not.toContain("Open a note");
     expect(text()).not.toContain("Settings live here");
 
-    await act(async () => measurer.pending[2]?.answer(READINGS["#tab-settings"] ?? null));
+    await act(async () => measurer.pending.at(-1)?.answer(READINGS["#tab-settings"] ?? null));
     await settle();
 
     expect(text()).toContain("Settings live here");
-    expect(text()).toContain("3 of 3");
+    expect(text()).toContain("2 of 2");
     expect(text()).not.toContain("Write a note");
   });
 
@@ -482,14 +514,17 @@ describe("TourProvider and TourOverlay", () => {
       harness.tour().start("notes-intro", 1);
     });
     await settle();
-    await act(async () => measurer.pending[0]?.answer(READINGS["#note-2"] ?? null));
+    await act(async () => {
+      measurer.pending[0]?.answer(READINGS["#note-2"] ?? null);
+      measurer.answerProbes(READINGS);
+    });
     await settle();
     await layOut(harness.container, ".pawprint-root", VIEWPORT);
     await layOut(harness.container, "#pawprint-tooltip", { width: 320, height: 121 });
 
     await act(async () => harness.tour().next());
     await settle();
-    await act(async () => measurer.pending[1]?.answer(null));
+    await act(async () => measurer.pending.at(-1)?.answer(null));
     await settle();
 
     expect(harness.statuses).toContain("completed");
@@ -592,26 +627,32 @@ describe("TourProvider and TourOverlay", () => {
       harness.tour().start("notes-intro");
     });
     await settle();
-    await act(async () => measurer.pending[0]?.answer(READINGS["#new-note"] ?? null));
+    await act(async () => {
+      measurer.pending[0]?.answer(READINGS["#new-note"] ?? null);
+      measurer.answerProbes(READINGS);
+    });
     await settle();
     await layOut(harness.container, ".pawprint-root", VIEWPORT);
 
     await act(async () => harness.tour().remeasure());
     await act(async () => harness.tour().remeasure());
-    await act(async () =>
-      measurer.pending[2]?.answer({ x: 200, y: 30, width: 69.1875, height: 34 }),
+    const remeasures = measurer.pending.filter(
+      (call) => call.target === "#new-note" && !call.scroll,
     );
-    await act(async () =>
-      measurer.pending[1]?.answer({ x: 100, y: 40, width: 69.1875, height: 34 }),
-    );
+
+    expect(remeasures).toHaveLength(2);
+    await act(async () => remeasures[1]?.answer({ x: 200, y: 30, width: 69.1875, height: 34 }));
+    await act(async () => remeasures[0]?.answer({ x: 100, y: 40, width: 69.1875, height: 34 }));
     await settle();
 
     expectBox(query(harness.container, ".pawprint-spotlight"), { left: 200, top: 30 });
 
     // The same root size again is not a resize and measures nothing.
+    const countBefore = measurer.pending.length;
+
     await layOut(harness.container, ".pawprint-root", VIEWPORT);
 
-    expect(measurer.pending).toHaveLength(3);
+    expect(measurer.pending).toHaveLength(countBefore);
   });
 
   it("start() with no steps or an index past the end returns false and leaves a running tour alone", async () => {
@@ -650,5 +691,168 @@ describe("TourProvider and TourOverlay", () => {
     await layOut(harness.container, "#pawprint-tooltip", { width: 320, height: 121 });
 
     expectBox(query(harness.container, "#pawprint-tooltip"), { opacity: 1 });
+  });
+
+  // Goal: progress counts only the steps a tour can show, e.g. 5 of 7 on a phone.
+  it("counts only reachable steps (1 of 5 through 5 of 5) when 2 of 7 targets are missing", async () => {
+    const deskTour: TourDefinition = {
+      id: "desk-intro",
+      steps: [
+        { id: "welcome", title: "Welcome" },
+        { id: "menu", target: "#desk-menu", title: "Menu" },
+        { id: "tabs", target: "#desk-tabs", title: "Tabs" },
+        { id: "new-booking", target: "#desk-new", title: "New booking" },
+        { id: "search", target: "#desk-search", title: "Search" },
+        { id: "bell", target: "#desk-bell", title: "Notifications" },
+        { id: "account", target: "#desk-account", title: "Account" },
+      ],
+    };
+    const phoneReadings: Readonly<Record<string, Rect>> = {
+      "#desk-tabs": { x: 0, y: 0, width: 390, height: 40 },
+      "#desk-new": { x: 280, y: 50, width: 96, height: 36 },
+      "#desk-search": { x: 16, y: 50, width: 220, height: 36 },
+      "#desk-bell": { x: 340, y: 12, width: 32, height: 32 },
+    };
+    const rendered: { index: number; total: number }[] = [];
+    const harness = mount([deskTour], fakeMeasurer(phoneReadings), memoryStorage(), {
+      renderTooltip: (props) => {
+        rendered.push({ index: props.index, total: props.total });
+
+        return (
+          <view>
+            <text className="pawprint-title">{props.step.title}</text>
+            <text className="pawprint-progress">{props.tour.progressText}</text>
+          </view>
+        );
+      },
+    });
+
+    await act(async () => {
+      harness.tour().start("desk-intro");
+    });
+    await settle();
+
+    expect(harness.tour().progressText).toBe("1 of 5");
+    expect(focusAndAnnounce).toHaveBeenCalledTimes(1);
+    expect(focusAndAnnounce).toHaveBeenCalledWith("pawprint-tooltip", "Welcome. 1 of 5");
+
+    const seen: string[] = [harness.tour().progressText];
+
+    for (let i = 0; i < 4; i += 1) {
+      await act(async () => harness.tour().next());
+      await settle();
+      seen.push(harness.tour().progressText);
+    }
+
+    expect(seen).toEqual(["1 of 5", "2 of 5", "3 of 5", "4 of 5", "5 of 5"]);
+    expect(harness.tour().step?.id).toBe("bell");
+    expect(rendered.at(-1)).toEqual({ index: 4, total: 5 });
+
+    await act(async () => harness.tour().prev());
+    await settle();
+    expect(harness.tour().progressText).toBe("4 of 5");
+
+    await act(async () => harness.tour().next());
+    await settle();
+    expect(harness.tour().progressText).toBe("5 of 5");
+
+    await act(async () => harness.tour().next());
+    expect(harness.statuses).toEqual(["started", "completed"]);
+  });
+
+  it("shows Done and hides Skip and Back when only one middle step is reachable", async () => {
+    const harness = mount([NOTES_TOUR], fakeMeasurer({ "#note-2": READINGS["#note-2"]! }));
+
+    await act(async () => {
+      harness.tour().start("notes-intro");
+    });
+    await settle();
+    await settle();
+
+    expect(harness.tour().step?.id).toBe("note-2");
+    expect(harness.tour().progressText).toBe("1 of 1");
+    expect(harness.container.querySelector("#pawprint-back")).toBeNull();
+    expect(harness.container.querySelector("#pawprint-skip")).toBeNull();
+    expect(query(harness.container, "#pawprint-next").textContent).toBe("Done");
+  });
+
+  it("does not probe steps with beforeShow upfront, and re-probes after beforeShow runs", async () => {
+    const readings: Record<string, Rect> = {
+      "#new-note": READINGS["#new-note"]!,
+    };
+    const measurer = fakeMeasurer(readings);
+    const tourWithBeforeShow: TourDefinition = {
+      id: "modal-tour",
+      steps: [
+        { id: "open", target: "#new-note", title: "Start" },
+        {
+          id: "modal",
+          target: "#modal-panel",
+          title: "Modal",
+          beforeShow: async () => {
+            readings["#modal-panel"] = { x: 40, y: 120, width: 300, height: 200 };
+            readings["#modal-save"] = { x: 240, y: 280, width: 80, height: 36 };
+          },
+        },
+        { id: "save", target: "#modal-save", title: "Save" },
+      ],
+    };
+    const harness = mount([tourWithBeforeShow], measurer);
+
+    await act(async () => {
+      harness.tour().start("modal-tour");
+    });
+    await settle();
+
+    // #modal-panel has beforeShow so it was not probed; #modal-save is not mounted yet.
+    expect(measurer.calls).toEqual(["#new-note scroll", "#modal-save"]);
+    expect(harness.tour().progressText).toBe("1 of 2");
+
+    // Entering step 2 runs beforeShow, which mounts both #modal-panel and #modal-save.
+    await act(async () => harness.tour().next());
+    await settle();
+
+    expect(harness.tour().step?.id).toBe("modal");
+    expect(harness.tour().progressText).toBe("2 of 3");
+
+    await act(async () => harness.tour().next());
+    await settle();
+
+    expect(harness.tour().step?.id).toBe("save");
+    expect(harness.tour().progressText).toBe("3 of 3");
+    expect(query(harness.container, "#pawprint-next").textContent).toBe("Done");
+  });
+
+  it("updates reachable progress when remeasure() sees a responsive target disappear or reappear", async () => {
+    const readings: Record<string, Rect> = { ...READINGS };
+    const harness = mount([NOTES_TOUR], fakeMeasurer(readings));
+
+    await startAndLayOut(harness);
+    expect(harness.tour().progressText).toBe("1 of 3");
+
+    delete readings["#tab-settings"];
+    await act(async () => harness.tour().remeasure());
+    await settle();
+    expect(harness.tour().progressText).toBe("1 of 2");
+
+    readings["#tab-settings"] = READINGS["#tab-settings"]!;
+    await act(async () => harness.tour().remeasure());
+    await settle();
+    expect(harness.tour().progressText).toBe("1 of 3");
+  });
+
+  it("keeps full progress counts and skips probing when onTargetMissing is center or stop", async () => {
+    for (const rule of ["center", "stop"] as const) {
+      const measurer = fakeMeasurer({ "#new-note": READINGS["#new-note"]! });
+      const harness = mount([{ ...NOTES_TOUR, onTargetMissing: rule }], measurer);
+
+      await act(async () => {
+        harness.tour().start("notes-intro");
+      });
+      await settle();
+
+      expect(harness.tour().progressText).toBe("1 of 3");
+      expect(measurer.calls).toEqual(["#new-note scroll"]);
+    }
   });
 });

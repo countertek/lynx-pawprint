@@ -113,7 +113,8 @@ a centred dialog. `interactive: true` leaves the highlighted element tappable.
 
 Returns `start(tourId, index?)`, `startIfUnseen(tourId)`, `next()`, `prev()`, `skip()`,
 `dismiss()`, `remeasure()`, `handleBack()`, and the current `tourId`, `state`, `step` and
-`progressText` ("2 of 3").
+`progressText` ("2 of 3", counting only the steps the tour can show when `onTargetMissing` is
+`"skip"`).
 
 - `start` returns whether the tour started. An unknown id, a tour with no steps or an index
   past its end returns `false` and leaves a running tour as it is.
@@ -210,20 +211,22 @@ state = tourReducer(state, { type: "STEP.NEXT" });
 and measures the step's target and answers with `TARGET.RESOLVED` or `TARGET.NOT_FOUND` for that
 step's index. Answers for a step the tour already left are ignored.
 
-| Event                        | Effect                                                                                                                                                                                      |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `START` (`index?`)           | Starts at `index` (default 0); status `started`.                                                                                                                                            |
-| `STEP.NEXT`                  | Next step; from the last step the tour ends `completed`.                                                                                                                                    |
-| `STEP.PREV`                  | Previous step; nothing on the first step.                                                                                                                                                   |
-| `STEP.SET` (`index`)         | Jumps to a step.                                                                                                                                                                            |
-| `SKIP`                       | Ends `skipped`.                                                                                                                                                                             |
-| `DISMISS`                    | Ends `dismissed`, or `completed` on the last step.                                                                                                                                          |
-| `STEPS.SET` (`steps`)        | Replaces the steps; a running tour re-resolves its step, and ends `dismissed` if none are left.                                                                                             |
-| `TARGET.RESOLVED` (`index`)  | Shows the step. A step with no `target` shows as a centred dialog (`centered: true`).                                                                                                       |
-| `TARGET.NOT_FOUND` (`index`) | Follows `onTargetMissing`: `skip` moves on in the direction of travel (past the last step the tour ends `completed`), `center` shows the step as a centred dialog, `stop` ends `not-found`. |
+| Event                                    | Effect                                                                                                                                                                                                                                |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `START` (`index?`)                       | Starts at `index` (default 0); status `started`.                                                                                                                                                                                      |
+| `STEP.NEXT`                              | Next step; from the last step the tour ends `completed`.                                                                                                                                                                              |
+| `STEP.PREV`                              | Previous step; nothing on the first step.                                                                                                                                                                                             |
+| `STEP.SET` (`index`)                     | Jumps to a step.                                                                                                                                                                                                                      |
+| `SKIP`                                   | Ends `skipped`.                                                                                                                                                                                                                       |
+| `DISMISS`                                | Ends `dismissed`, or `completed` on the last step.                                                                                                                                                                                    |
+| `STEPS.SET` (`steps`)                    | Replaces the steps; a running tour re-resolves its step, and ends `dismissed` if none are left.                                                                                                                                       |
+| `TARGET.RESOLVED` (`index`)              | Shows the step. A step with no `target` shows as a centred dialog (`centered: true`).                                                                                                                                                 |
+| `TARGET.NOT_FOUND` (`index`)             | Follows `onTargetMissing`: `skip` records the step as skipped and moves on in the direction of travel (past the last reachable step the tour ends `completed`), `center` shows the step as a centred dialog, `stop` ends `not-found`. |
+| `TARGETS.PROBED` (`missing`, `present?`) | Updates which steps are skipped under `onTargetMissing: "skip"` without moving the active step, so progress (`tourProgress`, `isFirstStep`, `isLastStep`) reflects only the steps the tour can show.                                  |
 
-`settleBeforeShow(step)` waits for a step's async `beforeShow` for at most 3 seconds and
-reports `none`, `ready`, `timeout` or `failed`; it never rejects.
+`tourProgress(state)` returns `{ index, current, total }` over the steps the tour can show,
+excluding skipped steps. `settleBeforeShow(step)` waits for a step's async `beforeShow` for at most
+3 seconds and reports `none`, `ready`, `timeout` or `failed`; it never rejects.
 
 ### Placement
 
