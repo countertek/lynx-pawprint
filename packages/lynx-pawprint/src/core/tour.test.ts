@@ -1,7 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   initialTourState,
+  isFirstStep,
+  isLastStep,
   settleBeforeShow,
+  tourProgress,
   tourReducer,
   type OnTargetMissing,
   type TourEvent,
@@ -241,5 +244,133 @@ describe("spec: async beforeShow waits at most 3 s", () => {
 
     await vi.advanceTimersByTimeAsync(1);
     await expect(outcome).resolves.toBe("timeout");
+  });
+});
+
+describe("goal: progress counts only reachable steps when targets are skipped", () => {
+  // 7-step Desk-like tour where indices 1 (sidebar) and 6 (account) are missing on a phone.
+  const deskSteps: readonly TourStep<string>[] = [
+    { id: "welcome", title: "Welcome" },
+    { id: "menu", target: "#desk-menu", title: "Menu" },
+    { id: "tabs", target: "#desk-tabs", title: "Tabs" },
+    { id: "new-booking", target: "#desk-new", title: "New booking" },
+    { id: "search", target: "#desk-search", title: "Search" },
+    { id: "bell", target: "#desk-bell", title: "Notifications" },
+    { id: "account", target: "#desk-account", title: "Account" },
+  ];
+
+  it("reports 1 of 5 through 5 of 5 when 2 of 7 targets are missing, and jumps over them", () => {
+    let state = run(
+      [{ type: "START" }, { type: "TARGETS.PROBED", missing: [1, 6] }, resolved(0)],
+      "skip",
+      deskSteps,
+    );
+
+    expect(tourProgress(state)).toEqual({ index: 0, current: 1, total: 5 });
+    expect(isFirstStep(state)).toBe(true);
+    expect(isLastStep(state)).toBe(false);
+
+    state = tourReducer(state, { type: "STEP.NEXT" });
+    expect(state).toMatchObject({ value: "resolving", index: 2 });
+    state = tourReducer(state, resolved(2));
+    expect(tourProgress(state)).toEqual({ index: 1, current: 2, total: 5 });
+    expect(isFirstStep(state)).toBe(false);
+
+    state = tourReducer(state, { type: "STEP.PREV" });
+    expect(state).toMatchObject({ value: "resolving", index: 0, direction: -1 });
+
+    state = [
+      resolved(0),
+      { type: "STEP.NEXT" as const },
+      resolved(2),
+      { type: "STEP.NEXT" as const },
+      resolved(3),
+      { type: "STEP.NEXT" as const },
+      resolved(4),
+      { type: "STEP.NEXT" as const },
+      resolved(5),
+    ].reduce(tourReducer, state);
+
+    expect(tourProgress(state)).toEqual({ index: 4, current: 5, total: 5 });
+    expect(isLastStep(state)).toBe(true);
+
+    expect(tourReducer(state, { type: "STEP.NEXT" })).toMatchObject({
+      value: "inactive",
+      status: "completed",
+    });
+    expect(tourReducer(state, { type: "DISMISS" })).toMatchObject({
+      value: "inactive",
+      status: "completed",
+    });
+  });
+
+  it("treats the first reachable step as first when leading steps are missing", () => {
+    const state = run([{ type: "START" }, missing(0), resolved(1)], "skip");
+
+    expect(state.skipped).toEqual([0]);
+    expect(tourProgress(state)).toEqual({ index: 0, current: 1, total: 2 });
+    expect(isFirstStep(state)).toBe(true);
+    expect(tourReducer(state, { type: "STEP.PREV" })).toBe(state);
+  });
+
+  it("drops a step discovered missing mid-tour from the progress total", () => {
+    const state = run(
+      [{ type: "START" }, resolved(0), { type: "STEP.NEXT" }, missing(1), resolved(2)],
+      "skip",
+    );
+
+    expect(state.skipped).toEqual([1]);
+    expect(tourProgress(state)).toEqual({ index: 1, current: 2, total: 2 });
+    expect(isLastStep(state)).toBe(true);
+  });
+
+  it("restores steps marked present by a later probe and never marks the active step skipped", () => {
+    let state = run(
+      [{ type: "START" }, { type: "TARGETS.PROBED", missing: [1, 6] }, resolved(0)],
+      "skip",
+      deskSteps,
+    );
+
+    state = tourReducer(state, { type: "TARGETS.PROBED", missing: [0], present: [1, 6] });
+    expect(state.skipped).toEqual([]);
+    expect(tourProgress(state)).toEqual({ index: 0, current: 1, total: 7 });
+  });
+
+  it("ignores TARGETS.PROBED under center and stop rules, keeping full progress counts", () => {
+    for (const rule of ["center", "stop"] as const) {
+      const state = run(
+        [{ type: "START" }, { type: "TARGETS.PROBED", missing: [1, 2] }, resolved(0)],
+        rule,
+      );
+
+      expect(state.skipped).toEqual([]);
+      expect(tourProgress(state)).toEqual({ index: 0, current: 1, total: 3 });
+    }
+  });
+
+  it("resets skipped steps on START and STEPS.SET", () => {
+    const withSkipped = run(
+      [{ type: "START" }, { type: "TARGETS.PROBED", missing: [1] }, resolved(0)],
+      "skip",
+    );
+
+    expect(tourReducer(withSkipped, { type: "START" }).skipped).toEqual([]);
+    expect(tourReducer(withSkipped, { type: "STEPS.SET", steps: notesTour }).skipped).toEqual([]);
+  });
+
+  it("un-skips a step if STEP.SET jumps to it and its target resolves", () => {
+    const state = run(
+      [
+        { type: "START" },
+        { type: "TARGETS.PROBED", missing: [1] },
+        resolved(0),
+        { type: "STEP.SET", index: 1 },
+        resolved(1),
+      ],
+      "skip",
+    );
+
+    expect(state.skipped).toEqual([]);
+    expect(tourProgress(state)).toEqual({ index: 1, current: 2, total: 3 });
   });
 });

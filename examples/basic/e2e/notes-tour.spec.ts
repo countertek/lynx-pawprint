@@ -286,3 +286,45 @@ test("the spotlight follows its target when the window is resized", async ({ pag
   await expect.poll(async () => (await box(page.locator("#tab-settings"))).x).not.toBe(before.x);
   await expectSpotlightOn(page, "#tab-settings", "Settings live here");
 });
+
+test("progress counts only reachable steps when leading or trailing targets are missing", async ({
+  page,
+}) => {
+  await expectSpotlightOn(page, "#new-note", "Write a note");
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".pawprint-root")).toHaveCount(0);
+
+  await page
+    .locator("#new-note")
+    .evaluate((element) => element.setAttribute("id", "new-note-gone"));
+  await page.locator("#replay-tour").click();
+  await expectSpotlightOn(page, "#note-2", "Open a note");
+  await expect(page.locator(".pawprint-progress")).toHaveText("1 of 2");
+  await expect(page.locator("#pawprint-back")).toHaveCount(0);
+
+  await page.locator("#pawprint-next").click();
+  await expectSpotlightOn(page, "#tab-settings", "Settings live here");
+  await expect(page.locator(".pawprint-progress")).toHaveText("2 of 2");
+  await expect(page.locator("#pawprint-next")).toHaveText("Done");
+  await page.locator("#pawprint-next").click();
+  await expect(page.locator(".pawprint-root")).toHaveCount(0);
+
+  await page
+    .locator("#new-note-gone")
+    .evaluate((element) => element.setAttribute("id", "new-note"));
+  await page
+    .locator("#tab-settings")
+    .evaluate((element) => element.setAttribute("id", "tab-settings-gone"));
+  await page.locator("#replay-tour").click();
+  await expectSpotlightOn(page, "#new-note", "Write a note");
+  await expect(page.locator(".pawprint-progress")).toHaveText("1 of 2");
+
+  await page.locator("#pawprint-next").click();
+  await expectSpotlightOn(page, "#note-2", "Open a note");
+  await expect(page.locator(".pawprint-progress")).toHaveText("2 of 2");
+  await expect(page.locator("#pawprint-skip")).toHaveCount(0);
+  await expect(page.locator("#pawprint-next")).toHaveText("Done");
+
+  await page.locator("#pawprint-next").click();
+  await expect(page.locator(".pawprint-root")).toHaveCount(0);
+});

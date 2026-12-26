@@ -4,12 +4,14 @@ export {
   isFirstStep,
   isLastStep,
   settleBeforeShow,
+  tourProgress,
   tourReducer,
 } from "./tour";
 export type {
   BeforeShowOutcome,
   OnTargetMissing,
   TourEvent,
+  TourProgress,
   TourState,
   TourStatus,
   TourStep,

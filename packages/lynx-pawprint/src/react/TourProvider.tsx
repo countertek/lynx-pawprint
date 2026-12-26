@@ -10,7 +10,7 @@ import {
 } from "@lynx-js/react";
 import type { ReactNode } from "@lynx-js/react";
 
-import { initialTourState, settleBeforeShow, tourReducer } from "../core/index.js";
+import { initialTourState, settleBeforeShow, tourProgress, tourReducer } from "../core/index.js";
 import type { Rect, Size, TourEvent, TourState } from "../core/index.js";
 import { OverlayContext, TourContext } from "./context";
 import type { OverlayModel } from "./context";
@@ -21,6 +21,7 @@ import { TourOverlay } from "./TourOverlay";
 import type {
   Measurer,
   StatusListener,
+  Step,
   StepListener,
   TooltipRenderProps,
   TourApi,
@@ -64,6 +65,59 @@ const IDLE: TourState<ReactNode> = initialTourState<ReactNode>([]);
 
 type Viewport = Size & { readonly x: number; readonly y: number };
 
+interface ProbeResult {
+  readonly present: readonly number[];
+  readonly missing: readonly number[];
+}
+
+/**
+ * Checks which targeted steps (other than `excludeIndex`, and excluding steps with `beforeShow`
+ * whose targets may only appear once `beforeShow` runs) exist in the view, without scrolling.
+ */
+function probeTargets(
+  steps: readonly Step[],
+  measurer: Measurer,
+  excludeIndex: number,
+): Promise<ProbeResult> {
+  const byTarget = new Map<string, number[]>();
+
+  for (let i = 0; i < steps.length; i += 1) {
+    if (i === excludeIndex) continue;
+
+    const candidate = steps[i];
+
+    if (candidate?.target === undefined || candidate.beforeShow !== undefined) continue;
+
+    const indices = byTarget.get(candidate.target);
+
+    if (indices === undefined) byTarget.set(candidate.target, [i]);
+    else indices.push(i);
+  }
+
+  if (byTarget.size === 0) return Promise.resolve({ present: [], missing: [] });
+
+  const entries = [...byTarget.entries()];
+
+  return Promise.all(
+    entries.map(([target]) => measurer.measure(target, { scroll: false }).catch(() => null)),
+  ).then((rects) => {
+    const present: number[] = [];
+    const missing: number[] = [];
+
+    for (let i = 0; i < entries.length; i += 1) {
+      const entry = entries[i];
+
+      if (entry === undefined) continue;
+
+      const bucket = rects[i] === null ? missing : present;
+
+      for (const stepIndex of entry[1]) bucket.push(stepIndex);
+    }
+
+    return { present, missing };
+  });
+}
+
 export function TourProvider(props: TourProviderProps): ReactNode {
   const {
     children,
@@ -91,12 +145,16 @@ export function TourProvider(props: TourProviderProps): ReactNode {
 
   // Adapters and callbacks are read from here, never from effect dependencies, so a parent
   // passing an inline storage or measurer object does not re-run status or resolving effects.
-  const latest = useRef({ state, tourId, props, measurer, storage });
-  latest.current = { state, tourId, props, measurer, storage };
+  const latest = useRef({ state, tourId, run, props, measurer, storage });
+  latest.current = { state, tourId, run, props, measurer, storage };
 
   // Bumped by every measure and every start; a measure applies its answer only while it is still
   // the newest, so an older answer cannot overwrite a newer spotlight.
   const measureSeq = useRef(0);
+  // Bumped by every re-probe and every start; kept apart from measureSeq so a background probe
+  // never cancels a spotlight remeasure.
+  const probeSeq = useRef(0);
+  const probedRun = useRef<number | null>(null);
   const lastViewport = useRef<Viewport | null>(null);
 
   const start = useCallback((id: string, index = 0) => {
@@ -113,6 +171,8 @@ export function TourProvider(props: TourProviderProps): ReactNode {
     if (started.value === "inactive") return false;
 
     measureSeq.current += 1;
+    probeSeq.current += 1;
+    probedRun.current = null;
     setTourId(id);
     setRun((n) => n + 1);
     setSpot(null);
@@ -135,29 +195,46 @@ export function TourProvider(props: TourProviderProps): ReactNode {
   );
 
   const remeasure = useCallback(() => {
-    const { state: current } = latest.current;
+    const { state: current, run: currentRun } = latest.current;
+
+    if (current.value !== "active") return;
+
     const target = current.steps[current.index]?.target;
 
-    if (current.value !== "active" || target === undefined) return;
+    if (target !== undefined) {
+      const index = current.index;
+      const seq = (measureSeq.current += 1);
 
-    const index = current.index;
-    const seq = (measureSeq.current += 1);
+      latest.current.measurer.measure(target, { scroll: false }).then(
+        (rect) => {
+          const now = latest.current.state;
 
-    latest.current.measurer.measure(target, { scroll: false }).then(
-      (rect) => {
-        const now = latest.current.state;
+          if (
+            rect !== null &&
+            seq === measureSeq.current &&
+            now.value === "active" &&
+            now.index === index
+          )
+            setSpot({ index, rect });
+        },
+        // A failed remeasure keeps the last good spotlight; the next resize or step measures again.
+        () => {},
+      );
+    }
 
+    if (current.onTargetMissing === "skip") {
+      const seq = (probeSeq.current += 1);
+
+      void probeTargets(current.steps, latest.current.measurer, current.index).then((probed) => {
         if (
-          rect !== null &&
-          seq === measureSeq.current &&
-          now.value === "active" &&
-          now.index === index
+          seq === probeSeq.current &&
+          latest.current.run === currentRun &&
+          latest.current.state.value === "active" &&
+          (probed.present.length > 0 || probed.missing.length > 0)
         )
-          setSpot({ index, rect });
-      },
-      // A failed remeasure keeps the last good spotlight; the next resize or step measures again.
-      () => {},
-    );
+          dispatch({ type: "TARGETS.PROBED", present: probed.present, missing: probed.missing });
+      });
+    }
   }, []);
 
   const handleBack = useCallback(() => {
@@ -213,6 +290,31 @@ export function TourProvider(props: TourProviderProps): ReactNode {
 
       if (!isCurrent()) return;
 
+      // A measurer that rejects counts as a missing target, so the tour never sticks in resolving.
+      const rectPromise =
+        step.target === undefined
+          ? null
+          : latest.current.measurer.measure(step.target, { scroll: true }).catch(() => null);
+      // Probe the rest of the tour once on start (and again after a step's beforeShow may have
+      // mounted or unmounted targets) so the first shown step already reports the reachable total.
+      const shouldProbe =
+        state.onTargetMissing === "skip" &&
+        (probedRun.current !== run || step.beforeShow !== undefined);
+      const probePromise = shouldProbe
+        ? probeTargets(state.steps, latest.current.measurer, index)
+        : null;
+
+      const [rect, probed] = await Promise.all([rectPromise, probePromise]);
+
+      if (!isCurrent()) return;
+
+      if (probed !== null) {
+        probedRun.current = run;
+
+        if (probed.present.length > 0 || probed.missing.length > 0)
+          dispatch({ type: "TARGETS.PROBED", present: probed.present, missing: probed.missing });
+      }
+
       if (step.target === undefined) {
         // A centred step has no hole, so the next step must not take an older one as its last.
         setSpot(null);
@@ -220,13 +322,6 @@ export function TourProvider(props: TourProviderProps): ReactNode {
 
         return;
       }
-
-      // A measurer that rejects counts as a missing target, so the tour never sticks in resolving.
-      const rect = await latest.current.measurer
-        .measure(step.target, { scroll: true })
-        .catch(() => null);
-
-      if (!isCurrent()) return;
 
       if (rect === null) {
         setSpot(null);
@@ -272,8 +367,10 @@ export function TourProvider(props: TourProviderProps): ReactNode {
 
   const step = state.value === "inactive" ? null : (state.steps[state.index] ?? null);
 
-  const tour = useMemo<TourApi>(
-    () => ({
+  const tour = useMemo<TourApi>(() => {
+    const progress = tourProgress(state);
+
+    return {
       start,
       startIfUnseen,
       next: () => dispatch({ type: "STEP.NEXT" }),
@@ -286,10 +383,11 @@ export function TourProvider(props: TourProviderProps): ReactNode {
       state,
       step,
       progressText:
-        state.value === "inactive" ? "" : labels.progress(state.index + 1, state.steps.length),
-    }),
-    [start, startIfUnseen, remeasure, handleBack, tourId, state, step, labels],
-  );
+        state.value === "inactive" || progress.total === 0
+          ? ""
+          : labels.progress(progress.current, progress.total),
+    };
+  }, [start, startIfUnseen, remeasure, handleBack, tourId, state, step, labels]);
 
   const overlay = useMemo<OverlayModel>(
     () => ({

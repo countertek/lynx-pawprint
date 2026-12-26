@@ -1,7 +1,7 @@
 import { useContext, useEffect, useRef, useState } from "@lynx-js/react";
 import type { ReactNode } from "@lynx-js/react";
 
-import { parsePlacement, place } from "../core/index.js";
+import { parsePlacement, place, tourProgress } from "../core/index.js";
 import type { Rect, Size, TooltipPlacement } from "../core/index.js";
 import { focusAndAnnounce } from "./accessibility";
 import { OverlayContext } from "./context";
@@ -364,6 +364,7 @@ export function TourOverlay(): ReactNode {
         };
 
   const held = !active && lastContent.current?.run === run ? lastContent.current.props : null;
+  const progress = tourProgress(state);
   const contentProps: TooltipRenderProps | null =
     held ??
     (step === null
@@ -371,8 +372,8 @@ export function TourOverlay(): ReactNode {
       : {
           tour,
           step,
-          index: state.index,
-          total: state.steps.length,
+          index: progress.index,
+          total: progress.total,
           labels,
           titleId: TITLE_ID,
         });

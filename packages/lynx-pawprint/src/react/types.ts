@@ -54,14 +54,16 @@ export interface TourApi {
   readonly tourId: string | null;
   readonly state: TourState<ReactNode>;
   readonly step: Step | null;
-  /** "2 of 3" for the current step, from the progress label. Empty when no tour runs. */
+  /** "2 of 3" for the current step among the steps the tour can show, from the progress label. Empty when no tour runs. */
   readonly progressText: string;
 }
 
 export interface TooltipRenderProps {
   readonly tour: TourApi;
   readonly step: Step;
+  /** 0-based position of this step among the steps the tour can show. */
   readonly index: number;
+  /** Number of steps the tour can show, excluding steps skipped for a missing target. */
   readonly total: number;
   readonly labels: TourLabels;
   /** Id of the element holding the step title, for `aria-labelledby`. */
