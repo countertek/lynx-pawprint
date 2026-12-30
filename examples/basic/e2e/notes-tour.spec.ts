@@ -88,6 +88,7 @@ async function recordFrames(page: Page): Promise<() => Promise<Sample[]>> {
 
       return null;
     };
+
     const read = (selector: string, property: string): number | null => {
       const element = deep(document, selector);
 
@@ -95,7 +96,9 @@ async function recordFrames(page: Page): Promise<() => Promise<Sample[]>> {
         ? null
         : Number.parseFloat(getComputedStyle(element).getPropertyValue(property));
     };
+
     const samples: Sample[] = [];
+
     const tick = (): void => {
       samples.push({
         dim: read(".pawprint-frame", "border-top-width"),

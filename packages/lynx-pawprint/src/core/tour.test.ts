@@ -28,6 +28,7 @@ function run(
 }
 
 const resolved = (index: number): TourEvent<string> => ({ type: "TARGET.RESOLVED", index });
+
 const missing = (index: number): TourEvent<string> => ({ type: "TARGET.NOT_FOUND", index });
 
 describe("spec: step flow with Zag's events (START, STEP.NEXT, STEP.PREV, STEP.SET)", () => {

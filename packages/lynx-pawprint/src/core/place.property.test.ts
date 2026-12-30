@@ -3,7 +3,9 @@ import { describe, expect, it } from "vitest";
 import { place, type Rect, type Side, type Size } from "./place";
 
 const MARGIN = 8;
+
 const GAP = 10;
+
 const ARROW_PADDING = 12;
 
 const viewportArb: fc.Arbitrary<Size> = fc.record({
@@ -71,6 +73,7 @@ function fits(side: Side, target: Rect, tooltip: Size, viewport: Size): boolean 
       viewport.height,
     ],
   };
+
   const [low, high, span, cross, crossSpan] = boxes[side];
 
   return low >= MARGIN && high <= span - MARGIN && cross + 2 * MARGIN <= crossSpan;
@@ -98,6 +101,7 @@ describe("spec: place() keeps the tooltip on screen and off the target", () => {
     fc.assert(
       fc.property(caseArb, ({ viewport, target, tooltip, side, align }) => {
         const result = place(target, tooltip, viewport, options(side, align));
+
         const distance = {
           top: target.y - (result.y + tooltip.height),
           bottom: result.y - (target.y + target.height),

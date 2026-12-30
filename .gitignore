@@ -9,3 +9,4 @@ dist-web
 test-results
 playwright-report
 desktop-results
+.fallow

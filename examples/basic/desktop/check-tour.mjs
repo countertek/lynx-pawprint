@@ -17,10 +17,15 @@ import { promisify } from "node:util";
 import { ensureRuntime } from "@lynx-js/lynxtron/runtime-manager";
 
 const run = promisify(execFile);
+
 const require = createRequire(import.meta.url);
+
 const exampleDir = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+
 const outputDir = path.resolve(process.argv[2] ?? path.join(exampleDir, "desktop-results"));
+
 const agentLynx = require.resolve("agent-lynx/bin");
+
 // The DevTool build of the runtime, started directly rather than through the lynxtron CLI so
 // that stopping it stops the window too: on Windows a kill does not reach a child's children.
 const { executablePath: lynxtron } = await ensureRuntime({ variant: "devtool" });
@@ -63,9 +68,11 @@ async function poll(what, read, { timeout = 20_000, interval = 500 } = {}) {
     } catch (error) {
       failure = error;
     }
+
     if (Date.now() > deadline) {
       throw new Error(`timed out waiting for ${what}${failure ? `: ${failure.message}` : ""}`);
     }
+
     await delay(interval);
   }
 }
@@ -81,6 +88,7 @@ function attributes(node) {
 
 function* walk(node) {
   yield node;
+
   for (const child of node.children ?? []) yield* walk(child);
 }
 
@@ -90,6 +98,7 @@ function find(document, selector) {
     const attrs = attributes(node);
 
     if (selector.startsWith("#") && attrs.idSelector === selector.slice(1)) return node;
+
     if (selector.startsWith(".") && (attrs.class ?? "").split(" ").includes(selector.slice(1)))
       return node;
   }
@@ -176,7 +185,9 @@ async function expectStep({ progress, title, target, side }) {
     const tooltip = find(document, "#pawprint-tooltip");
 
     if (shownProgress === null || text(shownProgress) !== progress) return undefined;
+
     if (text(find(document, ".pawprint-title")) !== title) return undefined;
+
     if (!(attributes(tooltip).style ?? "").includes("opacity:1")) return undefined;
 
     const measured = await spotlightGap(document, target);
@@ -186,6 +197,7 @@ async function expectStep({ progress, title, target, side }) {
         `spotlight ${JSON.stringify(measured.got)} is off target ${JSON.stringify(measured.want)}`,
       );
     }
+
     if (side !== undefined && attributes(tooltip)["data-side"] !== side) {
       throw new Error(`tooltip side is ${attributes(tooltip)["data-side"]}, not ${side}`);
     }
@@ -268,6 +280,7 @@ async function startHostWithSession() {
 await mkdir(outputDir, { recursive: true });
 
 const host = await startHostWithSession();
+
 let failed = false;
 
 try {

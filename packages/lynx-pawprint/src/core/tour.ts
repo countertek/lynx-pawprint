@@ -17,6 +17,7 @@ export interface TourStep<Content = unknown> {
   readonly interactive?: boolean;
   /** Runs before the target is measured; a step waits at most {@link BEFORE_SHOW_TIMEOUT_MS} for it. */
   readonly beforeShow?: () => Promise<void>;
+  // oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type -- public extension bag on TourStep
   readonly meta?: Readonly<Record<string, unknown>>;
 }
 
@@ -187,6 +188,32 @@ function applyProbed<Content>(
   return { ...state, skipped };
 }
 
+function targetNotFound<Content>(state: TourState<Content>, index: number): TourState<Content> {
+  if (state.value !== "resolving" || index !== state.index) return state;
+
+  switch (state.onTargetMissing) {
+    case "center":
+      return { ...state, value: "active", centered: true };
+    case "stop":
+      return end(state, "not-found");
+    case "skip":
+      return skipMissing(state);
+  }
+}
+
+function replaceSteps<Content>(
+  state: TourState<Content>,
+  steps: readonly TourStep<Content>[],
+): TourState<Content> {
+  const next = { ...state, steps, skipped: [] };
+
+  if (!isRunning(state)) return next;
+
+  if (steps.length === 0) return end(next, "dismissed");
+
+  return resolve(next, Math.min(state.index, steps.length - 1), state.direction);
+}
+
 /**
  * The tour's whole step logic, as a pure function. Event names and the step model follow
  * Zag.js Tour; finding and measuring targets is left to the caller, which answers each
@@ -204,48 +231,38 @@ export function tourReducer<Content>(
 
       return { ...resolve(state, index, 1), skipped: [], status: "started" };
     }
+
     case "STEP.NEXT": {
       if (!isRunning(state)) return state;
 
       const next = nextReachable(state, state.index, 1);
 
-      if (next === null) return end(state, "completed");
-
-      return resolve(state, next, 1);
+      return next === null ? end(state, "completed") : resolve(state, next, 1);
     }
+
     case "STEP.PREV": {
       if (!isRunning(state)) return state;
 
       const prev = nextReachable(state, state.index, -1);
 
-      if (prev === null) return state;
-
-      return resolve(state, prev, -1);
+      return prev === null ? state : resolve(state, prev, -1);
     }
+
     case "STEP.SET": {
       if (!isRunning(state) || !hasStep(state, event.index)) return state;
 
       return resolve(state, event.index, event.index < state.index ? -1 : 1);
     }
-    case "SKIP": {
-      if (!isRunning(state)) return state;
 
-      return end(state, "skipped");
-    }
-    case "DISMISS": {
-      if (!isRunning(state)) return state;
+    case "SKIP":
+      return isRunning(state) ? end(state, "skipped") : state;
 
-      return end(state, isLastStep(state) ? "completed" : "dismissed");
-    }
-    case "STEPS.SET": {
-      const next = { ...state, steps: event.steps, skipped: [] };
+    case "DISMISS":
+      return isRunning(state) ? end(state, isLastStep(state) ? "completed" : "dismissed") : state;
 
-      if (!isRunning(state)) return next;
+    case "STEPS.SET":
+      return replaceSteps(state, event.steps);
 
-      if (event.steps.length === 0) return end(next, "dismissed");
-
-      return resolve(next, Math.min(state.index, event.steps.length - 1), state.direction);
-    }
     case "TARGET.RESOLVED": {
       if (state.value !== "resolving" || event.index !== state.index) return state;
 
@@ -256,18 +273,10 @@ export function tourReducer<Content>(
         skipped: removeSkipped(state.skipped, state.index),
       };
     }
-    case "TARGET.NOT_FOUND": {
-      if (state.value !== "resolving" || event.index !== state.index) return state;
 
-      switch (state.onTargetMissing) {
-        case "center":
-          return { ...state, value: "active", centered: true };
-        case "stop":
-          return end(state, "not-found");
-        case "skip":
-          return skipMissing(state);
-      }
-    }
+    case "TARGET.NOT_FOUND":
+      return targetNotFound(state, event.index);
+
     case "TARGETS.PROBED":
       return applyProbed(state, event.missing, event.present);
   }
@@ -289,6 +298,7 @@ export function settleBeforeShow(
 
   return new Promise((done) => {
     const timer = setTimeout(() => done("timeout"), timeoutMs);
+
     const settle = (outcome: BeforeShowOutcome): void => {
       clearTimeout(timer);
       done(outcome);

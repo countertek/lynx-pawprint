@@ -3,8 +3,11 @@ import { parsePlacement, place } from "./place";
 
 // A 390 x 844 phone screen with the example notes screen's targets.
 const phone = { width: 390, height: 844 };
+
 const newNote = { x: 334, y: 54, width: 44, height: 44 };
+
 const settingsTab = { x: 260, y: 790, width: 130, height: 54 };
+
 const tooltip = { width: 280, height: 120 };
 
 describe("spec: place() puts the tooltip on the preferred side", () => {

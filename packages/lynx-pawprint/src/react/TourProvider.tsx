@@ -127,11 +127,13 @@ export function TourProvider(props: TourProviderProps): ReactNode {
     renderTooltip,
   } = props;
 
+  // SAFETY: Lynx globalProps is an untyped host bag; only prefersReducedMotion === true is read.
   const globalProps = useGlobalProps() as { readonly prefersReducedMotion?: unknown } | undefined;
   const reducedMotion = props.reducedMotion ?? globalProps?.prefersReducedMotion === true;
 
   const [fallbackStorage] = useState(memoryStorage);
   const storage = props.storage ?? fallbackStorage;
+
   const labels = useMemo<TourLabels>(
     () => ({ ...DEFAULT_LABELS, ...props.labels }),
     [props.labels],
@@ -295,11 +297,13 @@ export function TourProvider(props: TourProviderProps): ReactNode {
         step.target === undefined
           ? null
           : latest.current.measurer.measure(step.target, { scroll: true }).catch(() => null);
+
       // Probe the rest of the tour once on start (and again after a step's beforeShow may have
       // mounted or unmounted targets) so the first shown step already reports the reachable total.
       const shouldProbe =
         state.onTargetMissing === "skip" &&
         (probedRun.current !== run || step.beforeShow !== undefined);
+
       const probePromise = shouldProbe
         ? probeTargets(state.steps, latest.current.measurer, index)
         : null;
@@ -337,7 +341,7 @@ export function TourProvider(props: TourProviderProps): ReactNode {
     return () => {
       live = false;
     };
-  }, [state.value, state.index, state.steps, run]);
+  }, [state.value, state.index, state.steps, state.onTargetMissing, run]);
 
   useEffect(() => {
     if (state.status === null || tourId === null) return;
@@ -363,7 +367,7 @@ export function TourProvider(props: TourProviderProps): ReactNode {
     if (state.value !== "active" || step === undefined || tourId === null) return;
 
     latest.current.props.onStepChange?.(step, state.index, tourId);
-  }, [state.value, state.index, run, tourId]);
+  }, [state.value, state.index, state.steps, run, tourId]);
 
   const step = state.value === "inactive" ? null : (state.steps[state.index] ?? null);
 

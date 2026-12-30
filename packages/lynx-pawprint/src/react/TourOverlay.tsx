@@ -30,14 +30,19 @@ const TITLE_ID = "pawprint-title";
  */
 export const EXIT_MS = 200;
 
-export const TOOLTIP_ID = "pawprint-tooltip";
+const TOOLTIP_ID = "pawprint-tooltip";
 
 /** Read by the web platform's screen readers; native platforms ignore unknown attributes. */
-const WEB_DIALOG: Record<string, string> = {
+const WEB_DIALOG = {
   role: "dialog",
   "aria-modal": "true",
   "aria-labelledby": TITLE_ID,
-};
+} as const;
+
+function isTextContent(value: ReactNode): value is string {
+  // oxlint-disable-next-line anti-slop/no-runtime-typeof -- ReactNode union distinguishes plain text from JSX elements
+  return typeof value === "string";
+}
 
 interface LayoutEvent {
   readonly detail: {
@@ -113,7 +118,7 @@ function DefaultTooltip({
   return (
     <view className="pawprint-content">
       <view className="pawprint-header">
-        {step.title === undefined ? null : typeof step.title === "string" ? (
+        {step.title === undefined ? null : isTextContent(step.title) ? (
           <text id={titleId} className="pawprint-title">
             {step.title}
           </text>
@@ -133,7 +138,7 @@ function DefaultTooltip({
           <text className="pawprint-close-label">×</text>
         </view>
       </view>
-      {step.body === undefined ? null : typeof step.body === "string" ? (
+      {step.body === undefined ? null : isTextContent(step.body) ? (
         <text className="pawprint-body">{step.body}</text>
       ) : (
         <view className="pawprint-body">{step.body}</view>
@@ -197,30 +202,43 @@ function overlayRoot(props: {
   );
 }
 
+function stepAnnouncement(tour: TooltipRenderProps["tour"] | undefined): string {
+  if (tour === undefined) return "";
+
+  const title = tour.step?.title;
+
+  return isTextContent(title) ? `${title}. ${tour.progressText}` : tour.progressText;
+}
+
 /**
  * Draws the running tour: a dim layer with a hole over the target, four views that catch taps
  * outside the hole, and the tooltip with its arrow. TourProvider renders it.
  */
 export function TourOverlay(): ReactNode {
   const model = useContext(OverlayContext);
+
   const [tooltip, setTooltip] = useState<{
     readonly key: string;
     readonly run: number;
     readonly size: Size;
   } | null>(null);
+
   const [padding, setPadding] = useState(DEFAULT_SPOT_PADDING);
+
   // The tooltip's last placement in this run, so it stays where it was while the next step
   // resolves instead of blanking, and glides from there once the new step is placed.
   const lastPlacement = useRef<{
     readonly run: number;
     readonly placement: TooltipPlacement;
   } | null>(null);
+
   // The last shown step's tooltip content in this run. A resolving step may turn out missing
   // and be skipped, so its title, body and progress never draw until its target resolves.
   const lastContent = useRef<{
     readonly run: number;
     readonly props: TooltipRenderProps;
   } | null>(null);
+
   // The last running overlay's parts, drawn once more while an ended tour fades out.
   const lastParts = useRef<ReactNode>(null);
   const [, setFaded] = useState(0);
@@ -234,15 +252,13 @@ export function TourOverlay(): ReactNode {
   const still = model?.reducedMotion ?? true;
   const leaving = ended && lastParts.current !== null && !still;
 
+  const announcement = useRef("");
+  announcement.current = stepAnnouncement(tour);
+
   useEffect(() => {
-    if (!active || tour === undefined) return;
+    if (!active || placementKey === "") return;
 
-    const title = tour.step?.title;
-
-    focusAndAnnounce(
-      TOOLTIP_ID,
-      typeof title === "string" ? `${title}. ${tour.progressText}` : tour.progressText,
-    );
+    focusAndAnnounce(TOOLTIP_ID, announcement.current);
   }, [active, placementKey]);
 
   useEffect(() => {
@@ -365,6 +381,7 @@ export function TourOverlay(): ReactNode {
 
   const held = !active && lastContent.current?.run === run ? lastContent.current.props : null;
   const progress = tourProgress(state);
+
   const contentProps: TooltipRenderProps | null =
     held ??
     (step === null

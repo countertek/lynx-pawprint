@@ -1,9 +1,8 @@
 import { act, fireEvent, render } from "@lynx-js/react/testing-library";
 import type { ReactNode } from "@lynx-js/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Rect, TourStatus } from "../core/index";
-import { focusAndAnnounce } from "./accessibility";
 import { memoryStorage } from "./storage";
 import { EXIT_MS } from "./TourOverlay";
 import { TourProvider, useTour } from "./TourProvider";
@@ -14,19 +13,68 @@ import type { Measurer, TourApi, TourDefinition, TourStorage } from "./types";
 // one as the design's test plan names. The rects are the notes example's real readings on a
 // 412 x 839 web viewport.
 
-vi.mock("./accessibility", () => ({ focusAndAnnounce: vi.fn() }));
+interface LynxTestHost {
+  accessibilityAnnounce?:
+    | ((options: { content: string }, callback: () => void) => void)
+    | undefined;
+  __globalProps?: unknown;
+}
+
+const announcements: { readonly elementId: string; readonly text: string }[] = [];
+
+function liveHost(): typeof lynx & LynxTestHost {
+  return lynx;
+}
+
+let savedAnnounce: LynxTestHost["accessibilityAnnounce"];
 
 beforeEach(() => {
-  vi.mocked(focusAndAnnounce).mockClear();
+  announcements.length = 0;
+  const host = liveHost();
+
+  savedAnnounce = host.accessibilityAnnounce;
+
+  let focusedId = "";
+  const original = host.createSelectorQuery.bind(host);
+
+  vi.spyOn(host, "createSelectorQuery").mockImplementation(() => {
+    const selectorQuery = original();
+
+    selectorQuery.select = (selector: string) => {
+      const ref = original().select(selector);
+
+      ref.invoke = () => {
+        focusedId = selector.replace(/^#/, "");
+
+        return selectorQuery;
+      };
+
+      return ref;
+    };
+
+    selectorQuery.exec = () => {};
+
+    return selectorQuery;
+  });
+
+  host.accessibilityAnnounce = ({ content }) => {
+    announcements.push({ elementId: focusedId, text: content });
+  };
+});
+
+afterEach(() => {
+  liveHost().accessibilityAnnounce = savedAnnounce;
+  vi.restoreAllMocks();
+  vi.useRealTimers();
 });
 
 const VIEWPORT = { left: 0, top: 0, width: 412, height: 839 };
 
-const READINGS: Readonly<Record<string, Rect>> = {
+const READINGS = {
   "#new-note": { x: 326.8125, y: 16, width: 69.1875, height: 34 },
   "#note-2": { x: 16, y: 158, width: 380, height: 67 },
   "#tab-settings": { x: 274.671875, y: 795, width: 137.328125, height: 44 },
-};
+} satisfies Readonly<Record<string, Rect>>;
 
 const NOTES_TOUR: TourDefinition = {
   id: "notes-intro",
@@ -38,7 +86,15 @@ const NOTES_TOUR: TourDefinition = {
   ],
 };
 
-function fakeMeasurer(readings: Readonly<Record<string, Rect>>): Measurer & { calls: string[] } {
+function isRectMap(
+  readings: Readonly<Record<string, Rect>> | ReadonlyMap<string, Rect>,
+): readings is ReadonlyMap<string, Rect> {
+  return readings instanceof Map;
+}
+
+function fakeMeasurer(
+  readings: Readonly<Record<string, Rect>> | ReadonlyMap<string, Rect>,
+): Measurer & { calls: string[] } {
   const calls: string[] = [];
 
   return {
@@ -46,7 +102,9 @@ function fakeMeasurer(readings: Readonly<Record<string, Rect>>): Measurer & { ca
     measure(target, { scroll }) {
       calls.push(`${target}${scroll ? " scroll" : ""}`);
 
-      return Promise.resolve(readings[target] ?? null);
+      const rect = isRectMap(readings) ? readings.get(target) : readings[target];
+
+      return Promise.resolve(rect ?? null);
     },
   };
 }
@@ -132,7 +190,7 @@ function mount(
 /** Waits out an ended tour's fade, after which the overlay is gone. */
 async function afterExit(): Promise<void> {
   await act(async () => {
-    await new Promise<void>((done) => setTimeout(done, EXIT_MS + 20));
+    vi.advanceTimersByTime(EXIT_MS + 20);
   });
 }
 
@@ -152,15 +210,16 @@ function query(container: Element, selector: string): Element {
 }
 
 /** The element's inline style as numbers: px lengths and opacity. jsdom keeps 3 decimals. */
-function styleOf(element: Element): Record<string, number> {
-  const style: Record<string, number> = {};
+function styleOf(element: Element): Map<string, number> {
+  const style = new Map<string, number>();
 
   for (const declaration of (element.getAttribute("style") ?? "").split(";")) {
     const [name, ...value] = declaration.split(":");
     const number = Number.parseFloat(value.join(":"));
 
-    if (name !== undefined && name.trim() !== "" && Number.isFinite(number))
-      style[name.trim()] = number;
+    if (name !== undefined && name.trim() !== "" && Number.isFinite(number)) {
+      style.set(name.trim(), number);
+    }
   }
 
   return style;
@@ -169,7 +228,9 @@ function styleOf(element: Element): Record<string, number> {
 function expectBox(element: Element, want: Readonly<Record<string, number>>): void {
   const got = styleOf(element);
 
-  for (const [name, value] of Object.entries(want)) expect(got[name], name).toBeCloseTo(value, 2);
+  for (const [name, value] of Object.entries(want)) {
+    expect(got.get(name), name).toBeCloseTo(value, 2);
+  }
 }
 
 async function layOut(
@@ -215,7 +276,9 @@ describe("TourProvider and TourOverlay", () => {
     expect(tooltip.getAttribute("data-side")).toBe("bottom");
     expect(query(harness.container, ".pawprint-progress").textContent).toBe("1 of 3");
     expect(measurer.calls).toEqual(["#new-note scroll", "#note-2", "#tab-settings"]);
-    expect(focusAndAnnounce).toHaveBeenCalledWith("pawprint-tooltip", "Write a note. 1 of 3");
+    expect(announcements).toEqual([
+      { elementId: "pawprint-tooltip", text: "Write a note. 1 of 3" },
+    ]);
   });
 
   it("moves to each step's target and completes on the last step's Done", async () => {
@@ -238,6 +301,7 @@ describe("TourProvider and TourOverlay", () => {
     expectBox(query(harness.container, ".pawprint-spotlight"), { left: 274.671875, top: 795 });
     expect(query(harness.container, "#pawprint-next").textContent).toBe("Done");
 
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     await act(async () => {
       fireEvent.tap(query(harness.container, "#pawprint-next"));
     });
@@ -258,9 +322,11 @@ describe("TourProvider and TourOverlay", () => {
 
     expect(styled.length).toBeGreaterThan(0);
     expect(
-      styled
-        .map((element) => element.getAttribute("style"))
-        .filter((style) => style?.includes("var(")),
+      styled.flatMap((element) => {
+        const style = element.getAttribute("style");
+
+        return style?.includes("var(") ? [style] : [];
+      }),
     ).toEqual([]);
   });
 
@@ -343,6 +409,7 @@ describe("TourProvider and TourOverlay", () => {
 
     let handled: boolean | undefined;
 
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     await act(async () => {
       handled = harness.tour().handleBack();
     });
@@ -379,6 +446,7 @@ describe("TourProvider and TourOverlay", () => {
   it("re-rendering with new but equal storage and measurer objects repeats no status, write or measure", async () => {
     const records = new Map<string, string>();
     const writes: string[] = [];
+
     const inlineStorage = (): TourStorage => ({
       get: (key) => Promise.resolve(records.get(key) ?? null),
       set: (key, value) => {
@@ -388,10 +456,13 @@ describe("TourProvider and TourOverlay", () => {
         return Promise.resolve();
       },
     });
+
     const measurer = heldMeasurer();
+
     const inlineMeasurer = (): Measurer => ({
       measure: (target, options) => measurer.measure(target, options),
     });
+
     const harness = mount([NOTES_TOUR], inlineMeasurer(), inlineStorage());
 
     await act(async () => {
@@ -524,6 +595,7 @@ describe("TourProvider and TourOverlay", () => {
 
     await act(async () => harness.tour().next());
     await settle();
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     await act(async () => measurer.pending.at(-1)?.answer(null));
     await settle();
 
@@ -554,6 +626,7 @@ describe("TourProvider and TourOverlay", () => {
     const harness = mount([NOTES_TOUR], fakeMeasurer(READINGS));
 
     await startAndLayOut(harness);
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     await act(async () => harness.tour().dismiss());
 
     const root = query(harness.container, ".pawprint-root");
@@ -583,9 +656,10 @@ describe("TourProvider and TourOverlay", () => {
   });
 
   it("takes reduced motion from the host's globalProps when the prop is left unset", async () => {
-    const before: unknown = Reflect.get(lynx, "__globalProps");
+    const host = liveHost();
+    const before = host["__globalProps"];
 
-    Reflect.set(lynx, "__globalProps", { prefersReducedMotion: true });
+    host["__globalProps"] = { prefersReducedMotion: true };
 
     try {
       const harness = mount([NOTES_TOUR], fakeMeasurer(READINGS));
@@ -596,17 +670,20 @@ describe("TourProvider and TourOverlay", () => {
         query(harness.container, ".pawprint-root").classList.contains("pawprint-root-motion"),
       ).toBe(false);
     } finally {
-      Reflect.set(lynx, "__globalProps", before);
+      host["__globalProps"] = before;
     }
   });
 
   it("treats a measurer that rejects as a missing target and moves on", async () => {
+    const known = new Map<string, Rect>(Object.entries(READINGS));
+
     const failing: Measurer = {
       measure: (target) =>
         target === "#new-note"
           ? Promise.reject(new Error("no such node"))
-          : Promise.resolve(READINGS[target] ?? null),
+          : Promise.resolve(known.get(target) ?? null),
     };
+
     const harness = mount([NOTES_TOUR], failing);
 
     await act(async () => {
@@ -636,6 +713,7 @@ describe("TourProvider and TourOverlay", () => {
 
     await act(async () => harness.tour().remeasure());
     await act(async () => harness.tour().remeasure());
+
     const remeasures = measurer.pending.filter(
       (call) => call.target === "#new-note" && !call.scroll,
     );
@@ -707,13 +785,16 @@ describe("TourProvider and TourOverlay", () => {
         { id: "account", target: "#desk-account", title: "Account" },
       ],
     };
-    const phoneReadings: Readonly<Record<string, Rect>> = {
+
+    const phoneReadings = {
       "#desk-tabs": { x: 0, y: 0, width: 390, height: 40 },
       "#desk-new": { x: 280, y: 50, width: 96, height: 36 },
       "#desk-search": { x: 16, y: 50, width: 220, height: 36 },
       "#desk-bell": { x: 340, y: 12, width: 32, height: 32 },
-    };
+    } satisfies Readonly<Record<string, Rect>>;
+
     const rendered: { index: number; total: number }[] = [];
+
     const harness = mount([deskTour], fakeMeasurer(phoneReadings), memoryStorage(), {
       renderTooltip: (props) => {
         rendered.push({ index: props.index, total: props.total });
@@ -733,8 +814,7 @@ describe("TourProvider and TourOverlay", () => {
     await settle();
 
     expect(harness.tour().progressText).toBe("1 of 5");
-    expect(focusAndAnnounce).toHaveBeenCalledTimes(1);
-    expect(focusAndAnnounce).toHaveBeenCalledWith("pawprint-tooltip", "Welcome. 1 of 5");
+    expect(announcements).toEqual([{ elementId: "pawprint-tooltip", text: "Welcome. 1 of 5" }]);
 
     const seen: string[] = [harness.tour().progressText];
 
@@ -761,7 +841,7 @@ describe("TourProvider and TourOverlay", () => {
   });
 
   it("shows Done and hides Skip and Back when only one middle step is reachable", async () => {
-    const harness = mount([NOTES_TOUR], fakeMeasurer({ "#note-2": READINGS["#note-2"]! }));
+    const harness = mount([NOTES_TOUR], fakeMeasurer({ "#note-2": READINGS["#note-2"] }));
 
     await act(async () => {
       harness.tour().start("notes-intro");
@@ -777,10 +857,9 @@ describe("TourProvider and TourOverlay", () => {
   });
 
   it("does not probe steps with beforeShow upfront, and re-probes after beforeShow runs", async () => {
-    const readings: Record<string, Rect> = {
-      "#new-note": READINGS["#new-note"]!,
-    };
+    const readings = new Map<string, Rect>([["#new-note", READINGS["#new-note"]]]);
     const measurer = fakeMeasurer(readings);
+
     const tourWithBeforeShow: TourDefinition = {
       id: "modal-tour",
       steps: [
@@ -790,13 +869,14 @@ describe("TourProvider and TourOverlay", () => {
           target: "#modal-panel",
           title: "Modal",
           beforeShow: async () => {
-            readings["#modal-panel"] = { x: 40, y: 120, width: 300, height: 200 };
-            readings["#modal-save"] = { x: 240, y: 280, width: 80, height: 36 };
+            readings.set("#modal-panel", { x: 40, y: 120, width: 300, height: 200 });
+            readings.set("#modal-save", { x: 240, y: 280, width: 80, height: 36 });
           },
         },
         { id: "save", target: "#modal-save", title: "Save" },
       ],
     };
+
     const harness = mount([tourWithBeforeShow], measurer);
 
     await act(async () => {
@@ -824,18 +904,18 @@ describe("TourProvider and TourOverlay", () => {
   });
 
   it("updates reachable progress when remeasure() sees a responsive target disappear or reappear", async () => {
-    const readings: Record<string, Rect> = { ...READINGS };
+    const readings = new Map<string, Rect>(Object.entries(READINGS));
     const harness = mount([NOTES_TOUR], fakeMeasurer(readings));
 
     await startAndLayOut(harness);
     expect(harness.tour().progressText).toBe("1 of 3");
 
-    delete readings["#tab-settings"];
+    readings.delete("#tab-settings");
     await act(async () => harness.tour().remeasure());
     await settle();
     expect(harness.tour().progressText).toBe("1 of 2");
 
-    readings["#tab-settings"] = READINGS["#tab-settings"]!;
+    readings.set("#tab-settings", READINGS["#tab-settings"]);
     await act(async () => harness.tour().remeasure());
     await settle();
     expect(harness.tour().progressText).toBe("1 of 3");
@@ -843,7 +923,7 @@ describe("TourProvider and TourOverlay", () => {
 
   it("keeps full progress counts and skips probing when onTargetMissing is center or stop", async () => {
     for (const rule of ["center", "stop"] as const) {
-      const measurer = fakeMeasurer({ "#new-note": READINGS["#new-note"]! });
+      const measurer = fakeMeasurer({ "#new-note": READINGS["#new-note"] });
       const harness = mount([{ ...NOTES_TOUR, onTargetMissing: rule }], measurer);
 
       await act(async () => {

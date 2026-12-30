@@ -74,6 +74,7 @@ function endingStatus(
 
       return [hasReachableAfter ? "dismissed" : "completed"];
     }
+
     case "STEP.NEXT":
       return ["completed"];
     case "STEPS.SET":
@@ -162,6 +163,7 @@ describe("spec: the reducer keeps the tour consistent under any event order", ()
 
             expect(index).toBeGreaterThanOrEqual(0);
             expect(index).toBeLessThan(after.steps.length);
+
             if (i > 0) expect(index).toBeGreaterThan(after.skipped[i - 1]!);
           }
 
@@ -170,6 +172,7 @@ describe("spec: the reducer keeps the tour consistent under any event order", ()
           const progress = tourProgress(after);
 
           expect(progress.total).toBe(after.steps.length - after.skipped.length);
+
           if (progress.total === 0) {
             expect(progress).toEqual({ index: 0, current: 0, total: 0 });
           } else {
