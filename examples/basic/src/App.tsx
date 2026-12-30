@@ -19,9 +19,11 @@ function NotesScreen(): ReactNode {
     setOpened(id);
   };
 
+  const { startIfUnseen } = tour;
+
   useEffect(() => {
-    void tour.startIfUnseen(NOTES_TOUR.id);
-  }, []);
+    void startIfUnseen(NOTES_TOUR.id);
+  }, [startIfUnseen]);
 
   return (
     <view className="screen">

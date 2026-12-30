@@ -7,6 +7,7 @@ export {
   tourProgress,
   tourReducer,
 } from "./tour";
+
 export type {
   BeforeShowOutcome,
   OnTargetMissing,
@@ -17,5 +18,7 @@ export type {
   TourStep,
   TourValue,
 } from "./tour";
+
 export { parsePlacement, place } from "./place";
+
 export type { Align, Placement, PlaceOptions, Rect, Side, Size, TooltipPlacement } from "./place";

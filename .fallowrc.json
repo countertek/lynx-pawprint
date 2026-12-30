@@ -1,0 +1,103 @@
+{
+  "$schema": "https://raw.githubusercontent.com/fallow-rs/fallow/main/schema.json",
+  "entry": [
+    "packages/lynx-pawprint/rslib.config.ts",
+    "packages/lynx-pawprint/scripts/check-node-import.mjs",
+    "packages/lynx-pawprint/vitest.config.ts",
+    "examples/basic/src/index.tsx",
+    "examples/basic/web/rsbuild.config.ts",
+    "examples/basic/lynx.config.mjs",
+    "examples/basic/desktop/check-tour.mjs",
+    "examples/basic/playwright.config.ts",
+    "examples/basic/e2e/**/*.spec.ts",
+    "vitest.config.ts",
+    "scripts/comment-ratchet.mjs",
+    "scripts/check-doc-refs.mjs"
+  ],
+  "ignorePatterns": ["**/*.d.ts", "tools/oxlint/anti-slop/**", ".agents/**"],
+  "rules": {
+    "unused-files": "error",
+    "unused-exports": "error",
+    "unused-types": "off",
+    "unresolved-imports": "error",
+    "boundary-violation": "error",
+    "diverged-clone-sibling": "error",
+    "css-dead-surface": "error",
+    "css-broken-reference": "error",
+    "stale-suppressions": "error",
+    "re-export-cycle": "error",
+    "package-cycle": "error",
+    "dev-dependencies-in-production": "error"
+  },
+  "duplicates": {
+    "mode": "exact",
+    "minTokens": 50,
+    "minLines": 5,
+    "threshold": 2
+  },
+  "health": {
+    "maxCyclomatic": 20,
+    "maxCognitive": 15,
+    "maxCrap": 0
+  },
+  "audit": {
+    "gate": "new-only",
+    "worsened": "error",
+    "cacheMaxAgeDays": 1
+  },
+  "boundaries": {
+    "coverage": {
+      "requireAllFiles": true,
+      "allowUnmatched": [
+        "scripts/**",
+        "tools/**",
+        "vitest.config.ts",
+        "packages/*/vitest.config.ts",
+        "packages/*/rslib.config.ts",
+        "packages/*/scripts/**"
+      ]
+    },
+    "zones": [
+      {
+        "name": "pawprint-core-tests",
+        "patterns": ["packages/lynx-pawprint/src/core/**/*.test.ts"]
+      },
+      {
+        "name": "pawprint-core",
+        "patterns": ["packages/lynx-pawprint/src/core/**"]
+      },
+      {
+        "name": "pawprint-react-tests",
+        "patterns": ["packages/lynx-pawprint/src/react/**/*.test.{ts,tsx}"]
+      },
+      {
+        "name": "pawprint-react",
+        "patterns": ["packages/lynx-pawprint/src/react/**"]
+      },
+      {
+        "name": "pawprint-entry",
+        "patterns": ["packages/lynx-pawprint/src/index.ts"]
+      },
+      {
+        "name": "example-basic-tests",
+        "patterns": ["examples/basic/e2e/**", "examples/basic/playwright.config.ts"]
+      },
+      {
+        "name": "example-basic",
+        "patterns": ["examples/basic/**"]
+      }
+    ],
+    "rules": [
+      { "from": "pawprint-core-tests", "allow": ["pawprint-core"] },
+      { "from": "pawprint-core", "allow": [] },
+      { "from": "pawprint-react-tests", "allow": ["pawprint-react", "pawprint-core"] },
+      { "from": "pawprint-react", "allow": ["pawprint-core"] },
+      { "from": "pawprint-entry", "allow": ["pawprint-core", "pawprint-react"] },
+      {
+        "from": "example-basic-tests",
+        "allow": ["example-basic", "pawprint-entry", "pawprint-react", "pawprint-core"]
+      },
+      { "from": "example-basic", "allow": ["pawprint-entry", "pawprint-react", "pawprint-core"] }
+    ]
+  }
+}

@@ -1,14 +1,25 @@
 pre-commit:
   parallel: true
+  skip:
+    - run: test ! -d node_modules
   commands:
     oxfmt:
       run: pnpm exec oxfmt --check --no-error-on-unmatched-pattern {staged_files}
       fail_text: "Formatting differs in staged files. Fix with `pnpm exec oxfmt <file>`, then re-stage."
     oxlint:
       glob: "**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}"
-      run: pnpm exec oxlint --type-aware --no-error-on-unmatched-pattern {staged_files}
+      run: NODE_OPTIONS=--experimental-strip-types pnpm exec oxlint --type-aware --no-error-on-unmatched-pattern {staged_files}
+      fail_text: "Lint errors in staged files (above). Fix with `pnpm exec oxlint --fix <file>` where auto-fixable."
 
 pre-push:
+  parallel: true
+  skip:
+    - run: test ! -d node_modules
+    - run: test -n "${INFINITARY_AXI_KEY:-}"
   commands:
     typecheck:
       run: pnpm typecheck
+    check-docs:
+      run: pnpm check:docs
+    check-guards:
+      run: pnpm check:guards

@@ -4,9 +4,130 @@
     "correctness": "error",
     "suspicious": "error"
   },
-  "ignorePatterns": ["**/dist/**"],
+  "ignorePatterns": [
+    "**/dist/**",
+    "**/dist-web/**",
+    ".agent/**",
+    ".agents/**",
+    ".claude/**",
+    ".codex/**",
+    ".continue/**",
+    ".cursor/**",
+    ".gemini/**",
+    ".opencode/**",
+    ".pi/**",
+    ".roo/**",
+    ".windsurf/**",
+    "tools/oxlint/anti-slop/**"
+  ],
+  "jsPlugins": [
+    {
+      "name": "anti-slop",
+      "specifier": "./tools/oxlint/anti-slop/index.ts"
+    },
+    {
+      "name": "pawprint",
+      "specifier": "./tools/oxlint/pawprint/index.ts"
+    },
+    "eslint-plugin-react-you-might-not-need-an-effect"
+  ],
   "rules": {
     "typescript/consistent-return": "off",
-    "unicorn/no-array-sort": "off"
-  }
+    "unicorn/no-array-sort": "off",
+    "oxc/no-accumulating-spread": "error",
+    "anti-slop/no-array-filter-map": "error",
+    "anti-slop/no-reduce-accumulator-copy": "error",
+    "anti-slop/no-chained-type-assertions": "error",
+    "anti-slop/no-conditional-empty-object-spread": "error",
+    "anti-slop/no-known-value-widening": "error",
+    "anti-slop/no-module-mocking": "error",
+    "anti-slop/no-object-parameters": "error",
+    "anti-slop/no-reflect-apply": "error",
+    "anti-slop/no-reflect-get": "error",
+    "anti-slop/no-runtime-typeof": "error",
+    "anti-slop/no-shape-in-symbol-names": "error",
+    "anti-slop/no-unknown-parameters": "error",
+    "anti-slop/no-unknown-returns": "error",
+    "anti-slop/no-unknown-type-aliases": "error",
+    "anti-slop/no-unsafe-dictionary-type": "error",
+    "anti-slop/no-widen-then-assert": "error",
+    "anti-slop/require-readable-spacing": "error",
+    "anti-slop/require-safety-comment-for-type-assertion": "error",
+    "pawprint/fails-names-bug": "error",
+    "pawprint/no-comments": "error",
+    "pawprint/no-enum": "error",
+    "typescript/switch-exhaustiveness-check": [
+      "error",
+      {
+        "considerDefaultExhaustiveForUnions": true,
+        "requireDefaultForNonUnion": false
+      }
+    ]
+  },
+  "overrides": [
+    {
+      "files": ["packages/**/*.{ts,tsx,mts,cts}", "examples/**/*.{ts,tsx,mts,cts}"],
+      "rules": {
+        "pawprint/no-pass-through": "error"
+      }
+    },
+    {
+      "files": ["**/*.test.{ts,tsx,mts,cts}", "examples/**/e2e/**/*.ts"],
+      "rules": {
+        "pawprint/no-pass-through": "off",
+        "pawprint/no-real-sleep": "error"
+      }
+    },
+    {
+      "files": [
+        "packages/lynx-pawprint/src/react/**/*.{ts,tsx}",
+        "examples/basic/src/**/*.{ts,tsx}"
+      ],
+      "plugins": ["react"],
+      "rules": {
+        "react/rules-of-hooks": "error",
+        "react/exhaustive-deps": "error",
+        "react/react-in-jsx-scope": "off",
+        "react/error-boundaries": "off",
+        "react/forward-ref-uses-ref": "off",
+        "react/globals": "off",
+        "react/immutability": "off",
+        "react/incompatible-library": "off",
+        "react/jsx-key": "off",
+        "react/jsx-no-duplicate-props": "off",
+        "react/jsx-no-undef": "off",
+        "react/jsx-props-no-spread-multi": "off",
+        "react/no-children-prop": "off",
+        "react/no-danger-with-children": "off",
+        "react/no-did-mount-set-state": "off",
+        "react/no-did-update-set-state": "off",
+        "react/no-direct-mutation-state": "off",
+        "react/no-find-dom-node": "off",
+        "react/no-is-mounted": "off",
+        "react/no-render-return-value": "off",
+        "react/no-string-refs": "off",
+        "react/no-this-in-sfc": "off",
+        "react/no-unsafe": "off",
+        "react/no-will-update-set-state": "off",
+        "react/preserve-manual-memoization": "off",
+        "react/purity": "off",
+        "react/refs": "off",
+        "react/set-state-in-effect": "off",
+        "react/set-state-in-render": "off",
+        "react/static-components": "off",
+        "react/use-memo": "off",
+        "react/void-dom-elements-no-children": "off",
+        "react/void-use-memo": "off",
+        "react-you-might-not-need-an-effect/no-derived-state": "error",
+        "react-you-might-not-need-an-effect/no-chain-state-updates": "error",
+        "react-you-might-not-need-an-effect/no-adjust-state-on-prop-change": "error",
+        "react-you-might-not-need-an-effect/no-reset-all-state-on-prop-change": "error",
+        "react-you-might-not-need-an-effect/no-pass-live-state-to-parent": "error",
+        "react-you-might-not-need-an-effect/no-pass-data-to-parent": "error",
+        "react-you-might-not-need-an-effect/no-initialize-state": "error",
+        "react-you-might-not-need-an-effect/no-event-handler": "off",
+        "react-you-might-not-need-an-effect/no-external-store-subscription": "off"
+      }
+    }
+  ]
 }

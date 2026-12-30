@@ -18,20 +18,22 @@ Needs Node 24 and pnpm (the version in `package.json`'s `packageManager`).
 
 ```sh
 pnpm install
-pnpm verify   # lint, format check, typecheck, tests, build, core import from plain Node
+pnpm verify   # static checks, tests, build, core import from plain Node
 ```
 
 | Command                             | What it runs                                                                        |
 | ----------------------------------- | ----------------------------------------------------------------------------------- |
-| `pnpm lint`                         | oxlint with type-aware rules                                                        |
+| `pnpm check:static`                 | lint, comment ratchet, format check, typecheck, fallow audit, doc refs, and guards  |
+| `pnpm lint`                         | oxlint with type-aware, anti-slop, React, and repo rules                            |
 | `pnpm format` / `pnpm format:check` | oxfmt                                                                               |
 | `pnpm typecheck`                    | TypeScript, per package                                                             |
-| `pnpm test`                         | Vitest unit, fast-check property and ReactLynx render tests                         |
+| `pnpm test`                         | Vitest unit, fast-check property, ReactLynx render, and guard tests                 |
 | `pnpm build`                        | Rslib: unbundled ESM and `.d.ts` in `packages/lynx-pawprint/dist`, then the example |
 | `pnpm e2e`                          | Playwright on the example's web build (run `pnpm build` first)                      |
 
-lefthook runs the formatter and linter on staged files before each commit, and the typecheck
-before each push. CI runs every step above on Ubuntu for each pull request. The Desktop workflow
+lefthook runs the formatter and linter on staged files before each commit, and the typecheck,
+doc-reference check, and guard tests before each push. CI runs every step above on Ubuntu for each
+pull request. The Desktop workflow
 walks the example's tour in its Lynxtron host on Windows and macOS runners; see the example's
 [README](examples/basic/README.md#desktop). `pnpm e2e` needs
 Playwright's Chromium once: `pnpm --filter lynx-pawprint-example-basic exec playwright install

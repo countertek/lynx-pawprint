@@ -1,7 +1,7 @@
 type Announce = (options: { content: string }, callback: () => void) => void;
 
-function isAnnounce(value: unknown): value is Announce {
-  return typeof value === "function";
+interface LynxWithAnnounce {
+  readonly accessibilityAnnounce?: Announce;
 }
 
 function ignore(): void {}
@@ -14,8 +14,8 @@ export function focusAndAnnounce(elementId: string, text: string): void {
     .invoke({ method: "requestAccessibilityFocus" })
     .exec();
 
-  // Only some hosts have accessibilityAnnounce, and @lynx-js/types does not declare it.
-  const announce: unknown = Reflect.get(lynx, "accessibilityAnnounce");
+  // SAFETY: Only some Lynx hosts provide accessibilityAnnounce; @lynx-js/types omits it, and optional chaining guards its absence.
+  const host = lynx as typeof lynx & LynxWithAnnounce;
 
-  if (isAnnounce(announce)) announce.call(lynx, { content: text }, ignore);
+  host.accessibilityAnnounce?.({ content: text }, ignore);
 }

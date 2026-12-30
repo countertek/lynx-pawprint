@@ -5,6 +5,11 @@
     "pnpm-lock.yaml",
     "**/CHANGELOG.md",
     ".release-please-manifest.json",
-    "LICENSE"
+    "LICENSE",
+    ".agent/**",
+    ".claude/**",
+    ".agents/**",
+    ".cursor/**",
+    "tools/oxlint/anti-slop/**"
   ]
 }

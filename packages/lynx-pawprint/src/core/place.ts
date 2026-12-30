@@ -47,10 +47,12 @@ const SIDES: readonly Side[] = ["bottom", "top", "right", "left"];
 
 const PLACEMENT_SIDES: readonly (Side | "auto" | "center")[] = [...SIDES, "auto", "center"];
 
-export function parsePlacement(placement: Placement): {
-  side: Side | "auto" | "center";
-  align: Align;
-} {
+export interface ParsedPlacement {
+  readonly side: Side | "auto" | "center";
+  readonly align: Align;
+}
+
+export function parsePlacement(placement: Placement): ParsedPlacement {
   const [head, tail] = placement.split("-");
   const side = PLACEMENT_SIDES.find((candidate) => candidate === head) ?? "auto";
 
@@ -159,6 +161,7 @@ export function place(
       : align === "end"
         ? targetStart + targetSize - size
         : targetStart + targetSize / 2 - size / 2;
+
   const cross = clamp(aligned, margin, span - margin - size);
 
   const arrow =
