@@ -1,0 +1,9 @@
+{
+  "$schema": "https://docs.getinfinitary.com/schemas/project-rule.schema.json",
+  "name": "Nightly agent complaint fix",
+  "when": {
+    "kind": "daily",
+    "times": ["03:30"],
+    "timeZone": "Asia/Tokyo"
+  }
+}
