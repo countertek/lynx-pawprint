@@ -39,3 +39,7 @@ Trace the full call flow first (on bugs, grep every caller and fix the root caus
 1. **Code changes:** run `pnpm check:static`, the touched tests, and `pnpm build && pnpm check:node` (or `pnpm verify`) before pushing; leave `git status` clean on a non-`main` branch.
 2. **Docs-only changes** (only `*.md` files changed): run `pnpm format:check && pnpm check:docs`.
 3. **Commits:** follow Conventional Commits (`RELEASING.md`).
+
+## Agent Complaints
+
+After a task, if repo friction slowed work or needed a workaround, follow `.agents/skills/agent-complaint/SKILL.md` to file or comment on a `countertek/lynx-pawprint` issue. Never detour mid-task, never file security holes on GitHub, and strip secrets, PII, machine paths, and private repo or consumer names.
